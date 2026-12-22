@@ -739,20 +739,30 @@ function handlers.import_character_json(params)
 
 	local buildName = params.name or charData.name or "Imported Character"
 	newBlankBuild(buildName)
-	build.importTab:ImportItemsAndSkills(charData)
+	-- Import passive tree FIRST so keystones like Giant's Blood (dual-wielding 2H weapons)
+	-- and Ritualist's extra ring slot are active before equipping items!
 	build.importTab:ImportPassiveTreeAndJewels(charData)
 	recalc()
+	build.importTab:ImportItemsAndSkills(charData)
+	recalc()
 
-	-- Auto-select the first enabled non-empty skill group if main skill is empty/Punch
-	local mainGroup = build.skillsTab.socketGroupList[build.mainSocketGroup]
-	if (not mainGroup or not mainGroup.gemList or #mainGroup.gemList == 0) and #build.skillsTab.socketGroupList > 0 then
+	-- Auto-select the highest-link enabled skill group if current main skill produces 0 DPS
+	local curDPS = build.calcsTab and build.calcsTab.mainOutput and (build.calcsTab.mainOutput.CombinedDPS or build.calcsTab.mainOutput.TotalDPS or 0) or 0
+	if curDPS <= 0 and #build.skillsTab.socketGroupList > 0 then
+		local bestIdx, bestScore = nil, -1
 		for idx, sg in ipairs(build.skillsTab.socketGroupList) do
-			if sg.enabled and sg.gemList and #sg.gemList > 0 then
-				build.mainSocketGroup = idx
-				break
+			if sg.enabled and sg.gemList and #sg.gemList > 0 and not sg.source then
+				local score = #sg.gemList
+				if score > bestScore then
+					bestScore = score
+					bestIdx = idx
+				end
 			end
 		end
-		recalc()
+		if bestIdx then
+			build.mainSocketGroup = bestIdx
+			recalc()
+		end
 	end
 
 	return {
