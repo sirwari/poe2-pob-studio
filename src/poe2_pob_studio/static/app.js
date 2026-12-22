@@ -455,8 +455,15 @@ function renderItems(items) {
 function renderConfig(config) {
   const inp = config.active_inputs || {};
   $("cfgBoss").value = inp.enemyIsBoss || "None";
-  $("cfgRage").value = inp.multiplierRage || "";
+  $("cfgRage").value = inp.multiplierRage ?? "";
+  $("cfgDistance").value = inp.enemyDistance ?? "";
+  $("cfgScavenged").value = inp.scavengedPlatingStacks ?? "";
+  $("cfgWindDancer").value = inp.windDancerStacks ?? "";
   $("cfgArmourBroken").checked = !!inp.conditionEnemyArmourBroken;
+  $("cfgMomentum").checked = !!inp.momentumDamage;
+  $("cfgEmpowered").checked = !!inp.conditionEmpowered;
+  $("cfgLeechingLife").checked = !!inp.conditionLeechingLife;
+  $("cfgMaimed").checked = !!inp.conditionEnemyMaimed;
   $("cfgOnslaught").checked = !!inp.buffOnslaught;
   $("cfgIntimidated").checked = !!inp.conditionEnemyIntimidated;
   $("cfgBleeding").checked = !!inp.conditionEnemyBleeding;
@@ -955,15 +962,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Config
   $("btnApplyConfig").onclick = async () => {
-    const rageVal = $("cfgRage").value ? Number($("cfgRage").value) : null;
+    const numOrNull = (id) => ($(id).value !== "" ? Number($(id).value) : null);
     try {
       await api("/api/config", {
         method: "POST",
         body: JSON.stringify({
           inputs: {
             enemyIsBoss: $("cfgBoss").value === "None" ? "" : $("cfgBoss").value,
-            multiplierRage: rageVal,
+            multiplierRage: numOrNull("cfgRage"),
+            enemyDistance: numOrNull("cfgDistance"),
+            scavengedPlatingStacks: numOrNull("cfgScavenged"),
+            windDancerStacks: numOrNull("cfgWindDancer"),
             conditionEnemyArmourBroken: $("cfgArmourBroken").checked,
+            momentumDamage: $("cfgMomentum").checked,
+            conditionEmpowered: $("cfgEmpowered").checked,
+            conditionLeechingLife: $("cfgLeechingLife").checked,
+            conditionEnemyMaimed: $("cfgMaimed").checked,
             buffOnslaught: $("cfgOnslaught").checked,
             conditionEnemyIntimidated: $("cfgIntimidated").checked,
             conditionEnemyBleeding: $("cfgBleeding").checked,
