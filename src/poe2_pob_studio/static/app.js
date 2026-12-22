@@ -65,7 +65,7 @@ function renderState() {
   sel.innerHTML = "";
   for (const g of skills.socket_groups) {
     const activeGem = g.gems.find((x) => !x.is_support && x.name) || g.gems[0];
-    const lbl = `#${g.index} ${activeGem ? activeGem.name : g.label || "Group"}`;
+    const lbl = `#${g.index} ${(activeGem && activeGem.name) || g.label || g.source || "Group"}`;
     const opt = document.createElement("option");
     opt.value = g.index;
     opt.textContent = lbl;
@@ -183,7 +183,7 @@ function renderSkills(skills) {
   el.innerHTML = "";
   for (const g of skills.socket_groups) {
     const active = g.gems.find((x) => !x.is_support && x.name) || g.gems[0];
-    const title = active ? active.name : g.label || `Group #${g.index}`;
+    const title = (active && active.name) || g.label || g.source || `Group #${g.index}`;
     const card = document.createElement("div");
     card.className = `skill-card ${g.is_main ? "is-main" : ""}`;
     card.innerHTML = `
@@ -534,7 +534,8 @@ async function runNodeEval(stat) {
       body: JSON.stringify({ stat, max_distance: 8, limit: 15 }),
     });
     state.heatById = new Map(res.results.map((r) => [r.id, r]));
-    $("evalPanelTitle").textContent = `Top ${res.stat} Nodes / pt`;
+    const prettyStat = { CombinedDPS: "Combined DPS", FullDPS: "Full DPS", TotalDPS: "Hit DPS", TotalEHP: "Total EHP", Life: "Life" }[res.stat] || res.stat;
+    $("evalPanelTitle").textContent = `Top ${prettyStat} Nodes / pt`;
     $("evalList").innerHTML = res.results
       .map(
         (r) => `<div class="eval-row" data-focusnode="${r.id}">
