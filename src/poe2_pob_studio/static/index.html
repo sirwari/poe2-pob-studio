@@ -129,35 +129,62 @@
       <!-- TAB 3: ITEMS -->
       <section class="tab-panel" id="tab-items">
         <div class="items-layout">
-          <div class="items-grid" id="itemsGrid"></div>
+          <div class="paperdoll-pane">
+            <div class="paperdoll-bar">
+              <div class="section-title" style="margin:0">Equipped Gear</div>
+              <div class="wset-switcher" id="wsetSwitcher">
+                <button class="btn btn-sm btn-gold" data-wset="1">Weapon Set I</button>
+                <button class="btn btn-sm" data-wset="2">Weapon Set II</button>
+                <button class="btn btn-sm" data-wset="3">Weapon Set III</button>
+              </div>
+            </div>
+            <div class="paperdoll-grid" id="paperdollGrid"></div>
+            <div class="tray-section">
+              <div class="tray-label">Flasks &amp; Charms</div>
+              <div class="tray-row" id="flaskCharmTray"></div>
+            </div>
+            <div class="tray-section">
+              <div class="tray-label">Socketed Passive Jewels</div>
+              <div class="tray-row" id="jewelTray"></div>
+            </div>
+          </div>
+
           <div class="compare-panel">
-            <div class="section-title">Compare or Add Item</div>
-            <p class="muted small">Paste PoE2 item text (Ctrl+C in-game or from trade) or enter an exact Unique name.</p>
-            <div class="form-row">
-              <input type="text" id="cmpUniqueName" placeholder="Unique name (optional, e.g. Widowhail)" />
-              <select id="cmpSlot">
-                <option value="">Auto Slot</option>
-                <option>Weapon 1</option>
-                <option>Weapon 2</option>
-                <option>Weapon 1 Swap</option>
-                <option>Weapon 2 Swap</option>
-                <option>Helmet</option>
-                <option>Body Armour</option>
-                <option>Gloves</option>
-                <option>Boots</option>
-                <option>Amulet</option>
-                <option>Ring 1</option>
-                <option>Ring 2</option>
-                <option>Ring 3</option>
-                <option>Belt</option>
-              </select>
+            <div class="inspector-card" id="itemInspector">
+              <div class="muted small">Click any equipped gear slot to inspect full item stats, runes, and modifiers.</div>
             </div>
-            <textarea id="cmpRawText" rows="10" placeholder="Rarity: RARE&#10;Item Name&#10;Base Type&#10;--------&#10;+100 to maximum Life&#10;..."></textarea>
-            <div class="form-actions">
-              <button class="btn btn-gold" id="btnCompareItem">Compare Impact</button>
-              <button class="btn" id="btnEquipNewItem">Add &amp; Equip</button>
+
+            <div class="compare-box">
+              <div class="section-title">Compare or Add Item</div>
+              <p class="muted small" style="margin-top:0">Paste PoE2 item text (Ctrl+C in-game or from trade) or enter an exact Unique name.</p>
+              <div class="form-row">
+                <input type="text" id="cmpUniqueName" placeholder="Unique name (optional, e.g. Widowhail)" />
+                <select id="cmpSlot">
+                  <option value="">Auto Slot</option>
+                  <option>Weapon 1</option>
+                  <option>Weapon 2</option>
+                  <option>Weapon 1 Swap</option>
+                  <option>Weapon 2 Swap</option>
+                  <option>Weapon 1 Set 3</option>
+                  <option>Weapon 2 Set 3</option>
+                  <option>Helmet</option>
+                  <option>Body Armour</option>
+                  <option>Gloves</option>
+                  <option>Boots</option>
+                  <option>Amulet</option>
+                  <option>Ring 1</option>
+                  <option>Ring 2</option>
+                  <option>Ring 3</option>
+                  <option>Belt</option>
+                </select>
+              </div>
+              <textarea id="cmpRawText" rows="7" placeholder="Rarity: RARE&#10;Item Name&#10;Base Type&#10;--------&#10;+100 to maximum Life&#10;..."></textarea>
+              <div class="form-actions">
+                <button class="btn btn-gold" id="btnCompareItem">Compare Impact</button>
+                <button class="btn" id="btnEquipNewItem">Add &amp; Equip</button>
+              </div>
+              <div id="compareResult" class="compare-result"></div>
             </div>
-            <div id="compareResult" class="compare-result"></div>
           </div>
         </div>
       </section>

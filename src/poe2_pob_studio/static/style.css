@@ -323,46 +323,139 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, SFMono-Regu
 .delta-pos { color: var(--pos); font-weight: 700; }
 .delta-neg { color: var(--neg); font-weight: 700; }
 
-/* ITEMS */
-.items-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 12px; padding: 12px; overflow: hidden; flex: 1; }
-.items-grid {
+/* ITEMS — POE2 PAPER-DOLL INVENTORY */
+.items-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); gap: 12px; padding: 12px; overflow: hidden; flex: 1; }
+.paperdoll-pane {
   overflow-y: auto;
   overflow-x: hidden;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
+  background: radial-gradient(circle at top center, #141926, #0d1018);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 12px;
 }
-.item-card {
-  background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 10px;
-  min-width: 0; overflow-wrap: anywhere;
+.paperdoll-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
 }
-.item-card.rarity-UNIQUE { border-top: 3px solid var(--unique); }
-.item-card.rarity-RARE { border-top: 3px solid var(--rare); }
-.item-card.rarity-MAGIC { border-top: 3px solid var(--magic); }
-.item-slot { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
-.item-name { font-weight: 700; font-size: 13px; margin: 2px 0 6px; }
-.rarity-UNIQUE .item-name { color: #e88a45; }
-.rarity-RARE .item-name { color: var(--rare); }
-.rarity-MAGIC .item-name { color: #90a4ff; }
-.item-mods { font-size: 11px; line-height: 1.45; color: #9ebef0; }
-.item-mods .mod-implicit { color: #c7d9f8; border-bottom: 1px solid #242c3e; padding-bottom: 4px; margin-bottom: 4px; }
-.item-mods .mod-rune { color: var(--spirit); }
+.wset-switcher { display: flex; gap: 5px; }
 
+.paperdoll-grid {
+  display: grid;
+  grid-template-columns: 1fr 0.72fr 1.15fr 0.72fr 1fr;
+  grid-template-areas:
+    "w1 .     helm  .     w2"
+    "w1 .     body  amu   w2"
+    "w1 ring1 body  ring2 w2"
+    "glv ring1 belt  ring2 bts";
+  gap: 8px;
+  align-items: stretch;
+}
+.slot-w1   { grid-area: w1; min-height: 150px; }
+.slot-w2   { grid-area: w2; min-height: 150px; }
+.slot-helm { grid-area: helm; min-height: 76px; }
+.slot-body { grid-area: body; min-height: 120px; }
+.slot-amu  { grid-area: amu; min-height: 62px; }
+.slot-ring1{ grid-area: ring1; min-height: 62px; }
+.slot-ring2{ grid-area: ring2; min-height: 62px; }
+.slot-glv  { grid-area: glv; min-height: 76px; }
+.slot-belt { grid-area: belt; min-height: 62px; }
+.slot-bts  { grid-area: bts; min-height: 76px; }
+
+.gear-slot {
+  background: linear-gradient(180deg, #161b28, #10141f);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  transition: border-color .15s, box-shadow .15s, transform .1s;
+}
+.gear-slot:hover { border-color: var(--gold); }
+.gear-slot.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 14px rgba(223,184,107,0.22); }
+.gear-slot.empty { opacity: 0.45; border-style: dashed; }
+.gear-slot.rarity-UNIQUE { border-color: rgba(175, 96, 37, 0.85); background: linear-gradient(180deg, #241710, #141013); }
+.gear-slot.rarity-RARE   { border-color: rgba(232, 211, 107, 0.55); background: linear-gradient(180deg, #1e1c14, #12151e); }
+.gear-slot.rarity-MAGIC  { border-color: rgba(126, 142, 247, 0.65); background: linear-gradient(180deg, #15192d, #10141f); }
+
+.gs-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.gs-slot { font-size: 9px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 700; }
+.gs-name { font-weight: 700; font-size: 12px; line-height: 1.25; margin: 3px 0 2px; overflow-wrap: anywhere; }
+.gs-base { font-size: 10px; color: var(--muted); }
+.gs-metric { font-size: 11px; font-weight: 700; color: var(--gold); margin-top: 4px; }
+.gs-runes { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.rune-pip {
+  font-size: 9px; padding: 1px 5px; border-radius: 3px;
+  background: rgba(67, 209, 190, 0.14); border: 1px solid rgba(67, 209, 190, 0.45); color: var(--spirit);
+}
+
+.rarity-UNIQUE .gs-name, .rarity-UNIQUE .insp-title { color: #ef8f48; }
+.rarity-RARE   .gs-name, .rarity-RARE   .insp-title { color: var(--rare); }
+.rarity-MAGIC  .gs-name, .rarity-MAGIC  .insp-title { color: #90a4ff; }
+
+.tray-section { display: flex; flex-direction: column; gap: 6px; }
+.tray-label { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 700; }
+.tray-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+
+/* POE2 ITEM INSPECTOR CARD */
+.inspector-card {
+  background: #0d1018;
+  border: 1px solid var(--border-gold);
+  border-radius: 7px;
+  padding: 10px 12px;
+}
+.insp-header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 7px;
+  margin-bottom: 7px;
+  text-align: center;
+}
+.insp-slot-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
+.insp-title { font-size: 15px; font-weight: 800; margin-top: 2px; }
+.insp-base { font-size: 12px; color: var(--muted); }
+.insp-props {
+  display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center;
+  font-size: 11px; padding-bottom: 7px; margin-bottom: 7px; border-bottom: 1px solid var(--border);
+}
+.insp-props span strong { color: #fff; }
+.insp-mods { font-size: 12px; line-height: 1.5; text-align: center; }
+.insp-mods .mod-implicit { color: #c7d9f8; border-bottom: 1px solid #242c3e; padding-bottom: 5px; margin-bottom: 5px; }
+.insp-mods .mod-explicit, .insp-mods .mod-crafted { color: #8fb8ff; }
+.insp-mods .mod-rune { color: var(--spirit); font-weight: 600; }
+.insp-mods .mod-enchant { color: #e8c77b; }
+.insp-actions { display: flex; gap: 6px; justify-content: center; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+.compare-box {
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 10px;
+  display: flex; flex-direction: column; gap: 7px;
+}
 .compare-panel {
   background: var(--panel); border: 1px solid var(--border); border-radius: 7px;
-  padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-width: 0;
 }
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .form-row input { flex: 1; min-width: 140px; }
 .form-row select { min-width: 110px; }
-@media (max-width: 960px) {
-  .layout { grid-template-columns: 260px 1fr; }
-  .items-layout, .skills-layout, .config-layout { grid-template-columns: 1fr; overflow-y: auto; }
-}
 .form-actions { display: flex; gap: 8px; }
 .compare-result { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+@media (max-width: 1050px) {
+  .layout { grid-template-columns: 260px 1fr; }
+  .items-layout, .skills-layout, .config-layout { grid-template-columns: 1fr; overflow-y: auto; }
+  .paperdoll-grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "w1 w2"
+      "helm body"
+      "amu belt"
+      "ring1 ring2"
+      "glv bts";
+  }
+}
 
 /* CONFIG */
 .config-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; overflow-y: auto; flex: 1; align-content: start; }

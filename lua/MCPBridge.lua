@@ -560,6 +560,59 @@ local function serializeItem(item)
 			table.insert(mods, { kind = "rune", line = stripColors(m.line or "") })
 		end
 	end
+	local weaponInfo = nil
+	if item.weaponData and item.weaponData[1] and item.weaponData[1].type then
+		local wd = item.weaponData[1]
+		weaponInfo = {
+			type = wd.type,
+			total_dps = wd.TotalDPS or 0,
+			phys_dps = wd.PhysicalDPS or 0,
+			ele_dps = wd.ElementalDPS or 0,
+			chaos_dps = wd.ChaosDPS or 0,
+			attack_rate = wd.AttackRate or 0,
+			crit_chance = wd.CritChance or 0,
+			phys_min = wd.PhysicalMin or 0,
+			phys_max = wd.PhysicalMax or 0,
+			fire_min = wd.FireMin or 0,
+			fire_max = wd.FireMax or 0,
+			cold_min = wd.ColdMin or 0,
+			cold_max = wd.ColdMax or 0,
+			lightning_min = wd.LightningMin or 0,
+			lightning_max = wd.LightningMax or 0,
+			chaos_min = wd.ChaosMin or 0,
+			chaos_max = wd.ChaosMax or 0,
+		}
+	end
+	local armourInfo = nil
+	if item.armourData then
+		local ad = item.armourData
+		if (ad.Armour or 0) > 0 or (ad.Evasion or 0) > 0 or (ad.EnergyShield or 0) > 0 or (ad.Ward or 0) > 0 or (ad.BlockChance or 0) > 0 then
+			armourInfo = {
+				armour = ad.Armour or 0,
+				evasion = ad.Evasion or 0,
+				energy_shield = ad.EnergyShield or 0,
+				ward = ad.Ward or 0,
+				block_chance = ad.BlockChance or 0,
+			}
+		end
+	end
+	local runes = {}
+	if item.runes then
+		for _, rname in ipairs(item.runes) do
+			if rname and rname ~= "" and rname ~= "None" then
+				table.insert(runes, stripColors(rname))
+			end
+		end
+	end
+	local req = nil
+	if item.requirements then
+		req = {
+			level = item.requirements.level or 0,
+			str = item.requirements.strMod or item.requirements.str or 0,
+			dex = item.requirements.dexMod or item.requirements.dex or 0,
+			int = item.requirements.intMod or item.requirements.int or 0,
+		}
+	end
 	return {
 		id = item.id,
 		name = stripColors(item.name or ""),
@@ -567,9 +620,14 @@ local function serializeItem(item)
 		base_name = stripColors(item.baseName or ""),
 		type = item.type,
 		rarity = item.rarity,
-		quality = item.quality,
+		quality = item.quality or 0,
 		item_level = item.itemLevel,
 		corrupted = item.corrupted and true or false,
+		socket_count = item.itemSocketCount or 0,
+		runes = runes,
+		weapon = weaponInfo,
+		armour = armourInfo,
+		requirements = req,
 		mods = mods,
 		raw = item.raw,
 	}

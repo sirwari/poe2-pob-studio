@@ -12,6 +12,8 @@ const state = {
   dragStart: { x: 0, y: 0, cx: 0, cy: 0 },
   hoveredNode: null,
   activeSupportGroup: null,
+  weaponSet: 1,
+  selectedSlot: "Weapon 1",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -265,21 +267,188 @@ function renderSkills(skills) {
   });
 }
 
-/* ======================== ITEMS TAB ======================== */
-function renderItems(items) {
-  const el = $("itemsGrid");
-  el.innerHTML = items.equipped
-    .map((it) => {
-      const modsHtml = (it.mods || [])
-        .map((m) => `<div class="mod-${m.kind}">${m.line}</div>`)
-        .join("");
-      return `<div class="item-card rarity-${it.rarity || "NORMAL"}">
-        <div class="item-slot">${it.slot}</div>
-        <div class="item-name">${it.name || it.base_name}</div>
-        <div class="item-mods">${modsHtml || '<span class="muted">No modifiers</span>'}</div>
-      </div>`;
-    })
+/* ======================== ITEMS TAB (POE2 PAPER-DOLL) ======================== */
+function itemHeadlineMetric(it) {
+  if (!it) return "";
+  if (it.weapon && it.weapon.total_dps > 0) {
+    return `${fmtNum(it.weapon.total_dps, 1)} DPS • ${fmtNum(it.weapon.attack_rate, 2)} APS`;
+  }
+  if (it.armour) {
+    const parts = [];
+    if (it.armour.armour > 0) parts.push(`${fmtNum(it.armour.armour)} AR`);
+    if (it.armour.evasion > 0) parts.push(`${fmtNum(it.armour.evasion)} EV`);
+    if (it.armour.energy_shield > 0) parts.push(`${fmtNum(it.armour.energy_shield)} ES`);
+    if (it.armour.block_chance > 0) parts.push(`${fmtNum(it.armour.block_chance)}% Block`);
+    return parts.join(" • ");
+  }
+  return it.quality > 0 ? `Quality +${it.quality}%` : "";
+}
+
+function renderGearSlotBox(slotName, displayLabel, areaClass, itemBySlot) {
+  const it = itemBySlot.get(slotName);
+  const selected = state.selectedSlot === slotName;
+  if (!it) {
+    return `<div class="gear-slot empty ${areaClass} ${selected ? "selected" : ""}" data-slot="${slotName}">
+      <div class="gs-head"><span class="gs-slot">${displayLabel}</span></div>
+      <div class="gs-base">Empty</div>
+    </div>`;
+  }
+  const shortName = it.title || it.name.split(",")[0] || it.base_name;
+  const metric = itemHeadlineMetric(it);
+  const runesHtml = (it.runes || []).length
+    ? `<div class="gs-runes">${it.runes.map((r) => `<span class="rune-pip">${r.replace(" Rune", "")}</span>`).join("")}</div>`
+    : "";
+  return `<div class="gear-slot rarity-${it.rarity || "NORMAL"} ${areaClass} ${selected ? "selected" : ""}" data-slot="${slotName}">
+    <div>
+      <div class="gs-head">
+        <span class="gs-slot">${displayLabel}</span>
+        ${it.corrupted ? `<span style="color:#e05252;font-size:9px;font-weight:700">CORR</span>` : ""}
+      </div>
+      <div class="gs-name">${shortName}</div>
+      ${it.base_name && it.base_name !== shortName ? `<div class="gs-base">${it.base_name}</div>` : ""}
+    </div>
+    <div>
+      ${metric ? `<div class="gs-metric">${metric}</div>` : ""}
+      ${runesHtml}
+    </div>
+  </div>`;
+}
+
+function renderItemInspector(itemBySlot) {
+  const el = $("itemInspector");
+  const it = itemBySlot.get(state.selectedSlot);
+  if (!it) {
+    el.className = "inspector-card";
+    el.innerHTML = `<div class="insp-header"><div class="insp-slot-tag">${state.selectedSlot}</div><div class="insp-base">Empty Slot</div></div>
+      <div class="muted small" style="text-align:center">Paste an item below to equip or compare into ${state.selectedSlot}.</div>`;
+    return;
+  }
+  const props = [];
+  if (it.quality > 0) props.push(`<span>Quality: <strong>+${it.quality}%</strong></span>`);
+  if (it.item_level) props.push(`<span>iLvl: <strong>${it.item_level}</strong></span>`);
+  if (it.weapon && it.weapon.total_dps > 0) {
+    props.push(`<span>Total DPS: <strong>${fmtNum(it.weapon.total_dps, 1)}</strong></span>`);
+    if (it.weapon.phys_dps > 0) props.push(`<span>Phys: <strong>${fmtNum(it.weapon.phys_dps, 1)}</strong></span>`);
+    if (it.weapon.ele_dps > 0) props.push(`<span>Ele: <strong>${fmtNum(it.weapon.ele_dps, 1)}</strong></span>`);
+    props.push(`<span>APS: <strong>${fmtNum(it.weapon.attack_rate, 2)}</strong></span>`);
+    props.push(`<span>Crit: <strong>${fmtNum(it.weapon.crit_chance, 2)}%</strong></span>`);
+  }
+  if (it.armour) {
+    if (it.armour.armour > 0) props.push(`<span>Armour: <strong>${fmtNum(it.armour.armour)}</strong></span>`);
+    if (it.armour.evasion > 0) props.push(`<span>Evasion: <strong>${fmtNum(it.armour.evasion)}</strong></span>`);
+    if (it.armour.energy_shield > 0) props.push(`<span>ES: <strong>${fmtNum(it.armour.energy_shield)}</strong></span>`);
+    if (it.armour.block_chance > 0) props.push(`<span>Block: <strong>${fmtNum(it.armour.block_chance)}%</strong></span>`);
+  }
+  if (it.requirements && (it.requirements.level || it.requirements.str || it.requirements.dex || it.requirements.int)) {
+    const reqs = [];
+    if (it.requirements.level) reqs.push(`Lvl ${it.requirements.level}`);
+    if (it.requirements.str) reqs.push(`${it.requirements.str} Str`);
+    if (it.requirements.dex) reqs.push(`${it.requirements.dex} Dex`);
+    if (it.requirements.int) reqs.push(`${it.requirements.int} Int`);
+    props.push(`<span>Req: <strong>${reqs.join(", ")}</strong></span>`);
+  }
+  const runesBlock = (it.runes || []).length
+    ? `<div class="gs-runes" style="justify-content:center;margin-bottom:7px">${it.runes.map((r) => `<span class="rune-pip">${r}</span>`).join("")}</div>`
+    : "";
+  const modsHtml = (it.mods || [])
+    .map((m) => `<div class="mod-${m.kind}">${m.line}</div>`)
     .join("");
+
+  el.className = `inspector-card rarity-${it.rarity || "NORMAL"}`;
+  el.innerHTML = `
+    <div class="insp-header">
+      <div class="insp-slot-tag">${it.slot} • ${it.rarity || "NORMAL"}${it.corrupted ? " • CORRUPTED" : ""}</div>
+      <div class="insp-title">${it.title || it.name.split(",")[0]}</div>
+      ${it.base_name ? `<div class="insp-base">${it.base_name}</div>` : ""}
+    </div>
+    ${props.length ? `<div class="insp-props">${props.join("")}</div>` : ""}
+    ${runesBlock}
+    <div class="insp-mods">${modsHtml || '<span class="muted">No modifiers</span>'}</div>
+    <div class="insp-actions">
+      <button class="btn btn-sm" id="btnCopyItemRaw">Copy Item Text</button>
+      <button class="btn btn-sm btn-gold" id="btnTargetCompareSlot">Compare Against Slot</button>
+    </div>
+  `;
+  $("btnCopyItemRaw").onclick = async () => {
+    await navigator.clipboard.writeText(it.raw || "");
+    toast(`Copied ${it.name} text!`);
+  };
+  $("btnTargetCompareSlot").onclick = () => {
+    const sel = $("cmpSlot");
+    if ([...sel.options].some((o) => o.value === it.slot)) sel.value = it.slot;
+    $("cmpRawText").focus();
+    toast(`Compare target set to ${it.slot}`);
+  };
+}
+
+function renderItems(items) {
+  const itemBySlot = new Map();
+  for (const it of items.equipped || []) {
+    itemBySlot.set(it.slot, it);
+  }
+  if (!itemBySlot.has(state.selectedSlot) && items.equipped && items.equipped.length > 0) {
+    state.selectedSlot = items.equipped[0].slot;
+  }
+
+  // Update Weapon Set buttons
+  document.querySelectorAll("#wsetSwitcher [data-wset]").forEach((btn) => {
+    const ws = Number(btn.dataset.wset);
+    btn.classList.toggle("btn-gold", ws === state.weaponSet);
+    btn.onclick = () => {
+      state.weaponSet = ws;
+      const w1 = ws === 1 ? "Weapon 1" : ws === 2 ? "Weapon 1 Swap" : "Weapon 1 Set 3";
+      if (itemBySlot.has(w1)) state.selectedSlot = w1;
+      renderItems(state.data.items);
+    };
+  });
+
+  const w1Slot = state.weaponSet === 1 ? "Weapon 1" : state.weaponSet === 2 ? "Weapon 1 Swap" : "Weapon 1 Set 3";
+  const w2Slot = state.weaponSet === 1 ? "Weapon 2" : state.weaponSet === 2 ? "Weapon 2 Swap" : "Weapon 2 Set 3";
+
+  const slots = [
+    [w1Slot, `Weapon 1 (Set ${state.weaponSet})`, "slot-w1"],
+    [w2Slot, `Weapon 2 (Set ${state.weaponSet})`, "slot-w2"],
+    ["Helmet", "Helmet", "slot-helm"],
+    ["Body Armour", "Body Armour", "slot-body"],
+    ["Amulet", "Amulet", "slot-amu"],
+    ["Ring 1", "Ring 1", "slot-ring1"],
+    ["Ring 2", "Ring 2", "slot-ring2"],
+    ["Gloves", "Gloves", "slot-glv"],
+    ["Belt", "Belt", "slot-belt"],
+    ["Boots", "Boots", "slot-bts"],
+  ];
+
+  $("paperdollGrid").innerHTML = slots
+    .map(([slot, lbl, cls]) => renderGearSlotBox(slot, lbl, cls, itemBySlot))
+    .join("");
+
+  // Flasks & Charms + optional Ring 3
+  const traySlots = [];
+  if (itemBySlot.has("Ring 3")) traySlots.push(["Ring 3", "Ring 3"]);
+  for (const s of ["Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3", "Charm 4", "Charm 5", "Charm 6"]) {
+    if (itemBySlot.has(s) || s.startsWith("Flask") || s === "Charm 1") {
+      traySlots.push([s, s]);
+    }
+  }
+  $("flaskCharmTray").innerHTML = traySlots
+    .map(([slot, lbl]) => renderGearSlotBox(slot, lbl, "", itemBySlot))
+    .join("");
+
+  // Jewels
+  const jewels = (items.equipped || []).filter((it) => it.jewel_node_id || (it.slot || "").startsWith("Jewel"));
+  $("jewelTray").innerHTML = jewels.length
+    ? jewels.map((it) => renderGearSlotBox(it.slot, it.slot, "", itemBySlot)).join("")
+    : `<div class="muted small">No socketed passive jewels.</div>`;
+
+  // Bind click handlers across all gear slots
+  document.querySelectorAll("#tab-items .gear-slot").forEach((el) => {
+    el.onclick = () => {
+      state.selectedSlot = el.dataset.slot;
+      renderItems(state.data.items);
+    };
+  });
+
+  renderItemInspector(itemBySlot);
 }
 
 /* ======================== CONFIG TAB ======================== */
