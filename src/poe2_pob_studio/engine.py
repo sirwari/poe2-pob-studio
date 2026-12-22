@@ -1,0 +1,150 @@
+"""Persistent LuaJIT worker process manager for Path of Building (PoE2)."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import threading
+import zlib
+from pathlib import Path
+from typing import Any
+
+from .config import resolve_bridge_script, resolve_pob_dir, resolve_runtime_dir
+
+
+def decode_pob_code(code: str) -> str:
+    """Decode a Path of Building share code (URL-safe base64 + zlib) into XML text."""
+    cleaned = "".join(code.split())
+    pad = (-len(cleaned)) % 4
+    if pad:
+        cleaned += "=" * pad
+    raw = base64.urlsafe_b64decode(cleaned.encode("ascii"))
+    return zlib.decompress(raw).decode("utf-8")
+
+
+def encode_pob_code(xml_text: str) -> str:
+    """Encode a Path of Building XML string into a shareable PoB code."""
+    compressed = zlib.compress(xml_text.encode("utf-8"), level=9)
+    return base64.urlsafe_b64encode(compressed).decode("ascii")
+
+
+class PoBEngineError(RuntimeError):
+    """Raised when the PoB LuaJIT engine returns an error or crashes."""
+
+
+class PoBEngine:
+    """Thread-safe persistent client for Path of Building-PoE2 running via LuaJIT."""
+
+    def __init__(
+        self,
+        pob_dir: Path | None = None,
+        runtime_dir: Path | None = None,
+        bridge_script: Path | None = None,
+    ) -> None:
+        self.pob_dir = pob_dir or resolve_pob_dir()
+        self.src_dir = self.pob_dir / "src"
+        self.runtime_dir = runtime_dir or resolve_runtime_dir(self.pob_dir)
+        self.bridge_script = bridge_script or resolve_bridge_script()
+        self.luajit_bin = Path(
+            os.environ.get("POB_LUAJIT_BIN", str(self.runtime_dir / "bin" / "luajit"))
+        )
+        self._lock = threading.Lock()
+        self._proc: subprocess.Popen[str] | None = None
+        self._req_id = 0
+        self.startup_info: dict[str, Any] = {}
+
+    def _start_locked(self) -> None:
+        if self._proc is not None and self._proc.poll() is None:
+            return
+
+        env = os.environ.copy()
+        env["LUA_PATH"] = "../runtime/lua/?.lua;../runtime/lua/?/init.lua;./?.lua;;"
+        env["LUA_CPATH"] = f"{self.runtime_dir / 'lib' / '?.so'};;"
+        existing_ld = env.get("LD_LIBRARY_PATH", "")
+        lib_dir = str(self.runtime_dir / "lib")
+        env["LD_LIBRARY_PATH"] = f"{lib_dir}:{existing_ld}" if existing_ld else lib_dir
+
+        self._proc = subprocess.Popen(
+            [str(self.luajit_bin), str(self.bridge_script)],
+            cwd=str(self.src_dir),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            env=env,
+        )
+
+        assert self._proc.stdout is not None
+        ready_line = self._proc.stdout.readline()
+        if not ready_line:
+            stderr_out = self._proc.stderr.read() if self._proc.stderr else ""
+            self.close_locked()
+            raise PoBEngineError(f"PoB LuaJIT bridge failed to start:\n{stderr_out}")
+        try:
+            self.startup_info = json.loads(ready_line)
+        except json.JSONDecodeError as exc:
+            stderr_out = self._proc.stderr.read() if self._proc.stderr else ""
+            self.close_locked()
+            raise PoBEngineError(
+                f"Invalid startup line from PoB bridge: {ready_line!r}\n{stderr_out}"
+            ) from exc
+
+        def _drain_stderr(pipe: Any) -> None:
+            try:
+                for _ in pipe:
+                    pass
+            except Exception:
+                pass
+
+        if self._proc.stderr is not None:
+            threading.Thread(target=_drain_stderr, args=(self._proc.stderr,), daemon=True).start()
+
+    def close_locked(self) -> None:
+        if self._proc is not None:
+            try:
+                if self._proc.stdin:
+                    self._proc.stdin.close()
+                self._proc.terminate()
+                self._proc.wait(timeout=3)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
+            self._proc = None
+
+    def close(self) -> None:
+        with self._lock:
+            self.close_locked()
+
+    def call(self, method: str, params: dict[str, Any] | None = None) -> Any:
+        with self._lock:
+            self._start_locked()
+            assert (
+                self._proc is not None
+                and self._proc.stdin is not None
+                and self._proc.stdout is not None
+            )
+
+            self._req_id += 1
+            req = {"id": self._req_id, "method": method, "params": params or {}}
+            payload = json.dumps(req) + "\n"
+            try:
+                self._proc.stdin.write(payload)
+                self._proc.stdin.flush()
+                resp_line = self._proc.stdout.readline()
+            except BrokenPipeError:
+                self.close_locked()
+                raise PoBEngineError("PoB LuaJIT worker pipe broke; retry the call.")
+
+            if not resp_line:
+                self.close_locked()
+                raise PoBEngineError("PoB LuaJIT worker exited unexpectedly.")
+
+            resp = json.loads(resp_line)
+            if "error" in resp and resp["error"]:
+                raise PoBEngineError(str(resp["error"]))
+            return resp.get("result")

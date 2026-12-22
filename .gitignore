@@ -1,0 +1,17 @@
+# Local vendor builds and virtualenvs
+vendor/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+*.log
+.DS_Store
+
+# Never commit personal OAuth tokens or exported personal builds
+.env
+auth.json
+builds/
+*.pob.txt

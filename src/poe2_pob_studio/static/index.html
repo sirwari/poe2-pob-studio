@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoE2 PoB Studio</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-crest">II</div>
+      <div>
+        <div class="brand-title">PoE2 PoB Studio</div>
+        <div class="brand-sub" id="engineMeta">Connecting to PoB-PoE2...</div>
+      </div>
+    </div>
+
+    <div class="char-banner">
+      <div class="char-name" id="charName">Loading...</div>
+      <div class="char-meta" id="charMeta"></div>
+    </div>
+
+    <div class="topbar-actions">
+      <label class="skill-picker">
+        <span>Main Skill</span>
+        <select id="mainSkillSelect"></select>
+      </label>
+      <button class="btn btn-gold" id="btnOpenCharImport">PoE2 Import</button>
+      <button class="btn" id="btnOpenCodeModal">Code / URL</button>
+      <button class="btn" id="btnExportCode">Export PoB</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="stat-card hero-dps">
+        <div class="stat-label" id="dpsLabel">Combined DPS</div>
+        <div class="hero-value" id="dpsValue">—</div>
+        <div class="mini-grid" id="offenceMini"></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="section-title">Resources</div>
+        <div class="resource-bars" id="resourceBars"></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="section-title">Resistances</div>
+        <div class="res-grid" id="resGrid"></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="section-title">Defences &amp; Max Hits</div>
+        <div class="kv-list" id="defenceList"></div>
+        <div class="maxhit-grid" id="maxHitGrid"></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="section-title">Attributes</div>
+        <div class="attr-row" id="attrRow"></div>
+      </div>
+
+      <div class="stat-card warnings-card hidden" id="warningsCard">
+        <div class="section-title">Warnings</div>
+        <ul id="warningsList"></ul>
+      </div>
+    </aside>
+
+    <main class="main-pane">
+      <nav class="tabs">
+        <button class="tab active" data-tab="tree">Passive Tree</button>
+        <button class="tab" data-tab="skills">Skills &amp; Supports</button>
+        <button class="tab" data-tab="items">Equipment &amp; Compare</button>
+        <button class="tab" data-tab="config">Configuration</button>
+      </nav>
+
+      <!-- TAB 1: PASSIVE TREE -->
+      <section class="tab-panel active" id="tab-tree">
+        <div class="tree-toolbar">
+          <input type="text" id="treeSearch" placeholder="Search nodes or stats (e.g. armour, bleed, sword, life)..." />
+          <div class="tree-controls">
+            <button class="btn btn-sm" id="btnFitAlloc">Focus Build</button>
+            <button class="btn btn-sm" id="btnFitAll">Fit Full Tree</button>
+            <button class="btn btn-sm btn-gold" id="btnEvalDPS">Top DPS/pt</button>
+            <button class="btn btn-sm" id="btnEvalEHP">Top EHP/pt</button>
+            <button class="btn btn-sm" id="btnEvalLife">Top Life/pt</button>
+            <button class="btn btn-sm" id="btnClearEval">Clear Heatmap</button>
+          </div>
+          <div class="tree-points" id="treePoints">0 pts</div>
+        </div>
+        <div class="tree-stage">
+          <canvas id="treeCanvas"></canvas>
+          <div class="tree-tooltip hidden" id="treeTooltip"></div>
+          <div class="tree-overlay-panel hidden" id="evalPanel">
+            <div class="overlay-header">
+              <span id="evalPanelTitle">Top Passive Nodes</span>
+              <button class="icon-btn" id="btnCloseEval">&times;</button>
+            </div>
+            <div class="overlay-list" id="evalList"></div>
+          </div>
+          <div class="tree-legend">
+            <span><i class="dot alloc"></i>Allocated</span>
+            <span><i class="dot ws"></i>Weapon Set</span>
+            <span><i class="dot keystone"></i>Keystone</span>
+            <span><i class="dot notable"></i>Notable</span>
+            <span><i class="dot heat"></i>Top Power</span>
+            <span class="muted">Scroll: Zoom • Drag: Pan • Click: Alloc/Dealloc</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SKILLS -->
+      <section class="tab-panel" id="tab-skills">
+        <div class="skills-layout">
+          <div class="skills-list" id="skillsList"></div>
+          <div class="support-panel">
+            <div class="panel-header">
+              <div>
+                <div class="section-title">Support Gem Optimizer</div>
+                <div class="muted small" id="supportPanelSub">Click "Rank Supports" on any skill group to test all compatible PoE2 support gems.</div>
+              </div>
+            </div>
+            <div id="supportResults" class="support-results"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ITEMS -->
+      <section class="tab-panel" id="tab-items">
+        <div class="items-layout">
+          <div class="items-grid" id="itemsGrid"></div>
+          <div class="compare-panel">
+            <div class="section-title">Compare or Add Item</div>
+            <p class="muted small">Paste PoE2 item text (Ctrl+C in-game or from trade) or enter an exact Unique name.</p>
+            <div class="form-row">
+              <input type="text" id="cmpUniqueName" placeholder="Unique name (optional, e.g. Widowhail)" />
+              <select id="cmpSlot">
+                <option value="">Auto Slot</option>
+                <option>Weapon 1</option>
+                <option>Weapon 2</option>
+                <option>Weapon 1 Swap</option>
+                <option>Weapon 2 Swap</option>
+                <option>Helmet</option>
+                <option>Body Armour</option>
+                <option>Gloves</option>
+                <option>Boots</option>
+                <option>Amulet</option>
+                <option>Ring 1</option>
+                <option>Ring 2</option>
+                <option>Ring 3</option>
+                <option>Belt</option>
+              </select>
+            </div>
+            <textarea id="cmpRawText" rows="10" placeholder="Rarity: RARE&#10;Item Name&#10;Base Type&#10;--------&#10;+100 to maximum Life&#10;..."></textarea>
+            <div class="form-actions">
+              <button class="btn btn-gold" id="btnCompareItem">Compare Impact</button>
+              <button class="btn" id="btnEquipNewItem">Add &amp; Equip</button>
+            </div>
+            <div id="compareResult" class="compare-result"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CONFIGURATION -->
+      <section class="tab-panel" id="tab-config">
+        <div class="config-layout">
+          <div class="config-card">
+            <div class="section-title">Combat &amp; Enemy Configuration</div>
+            <div class="config-grid">
+              <label class="cfg-field">
+                <span>Is the Enemy a Boss?</span>
+                <select id="cfgBoss">
+                  <option value="None">No (Normal)</option>
+                  <option value="Boss">Standard Boss</option>
+                  <option value="Pinnacle">Pinnacle Boss</option>
+                </select>
+              </label>
+              <label class="cfg-field">
+                <span>Current Rage</span>
+                <input type="number" id="cfgRage" min="0" max="100" placeholder="0" />
+              </label>
+              <label class="cfg-check"><input type="checkbox" id="cfgArmourBroken" /> Enemy Armour is Broken</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgOnslaught" /> You have Onslaught</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgIntimidated" /> Enemy is Intimidated</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgBleeding" /> Enemy is Bleeding</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgShocked" /> Enemy is Shocked</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgIgnited" /> Enemy is Ignited</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgPowerCharges" /> Use Power Charges</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgFrenzyCharges" /> Use Frenzy Charges</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgEnduranceCharges" /> Use Endurance Charges</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgKilledRecently" /> Killed Recently</label>
+            </div>
+          </div>
+
+          <div class="config-card">
+            <div class="section-title">Custom Modifiers</div>
+            <p class="muted small">One PoB modifier per line (e.g. <code>+100 to maximum Life</code>, <code>30% more Attack Damage</code>).</p>
+            <textarea id="cfgCustomMods" rows="10" placeholder="+10% to all Elemental Resistances"></textarea>
+            <div class="form-actions">
+              <button class="btn btn-gold" id="btnApplyConfig">Apply &amp; Recalculate</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: GGG OAUTH CHARACTER IMPORT -->
+  <div class="modal-backdrop hidden" id="charImportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Import Character from Path of Exile 2</h3>
+        <button class="icon-btn" data-close="charImportModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="auth-status-bar" id="authStatusBar">Checking OAuth status...</div>
+        <div class="form-actions" id="authActions"></div>
+        <div id="charListSection" class="hidden">
+          <div class="form-row" style="margin-top:12px">
+            <input type="text" id="manualCharName" placeholder="Or enter exact character name (e.g. Furzknallt)" />
+            <button class="btn btn-gold" id="btnImportManualChar">Import Name</button>
+          </div>
+          <div class="char-list" id="charList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT / EXPORT POB CODE -->
+  <div class="modal-backdrop hidden" id="codeModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="codeModalTitle">Import / Export PoB Share Code</h3>
+        <button class="icon-btn" data-close="codeModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="importUrlInput" placeholder="pobb.in or poe.ninja build URL (optional)" style="width:100%;margin-bottom:8px" />
+        <textarea id="codeTextarea" rows="8" placeholder="Paste PoB share code here..."></textarea>
+        <div class="form-actions" style="margin-top:10px">
+          <button class="btn btn-gold" id="btnDoImportCode">Import Build</button>
+          <button class="btn" id="btnCopyCode">Copy Code</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
