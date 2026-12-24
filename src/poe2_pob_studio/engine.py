@@ -19,14 +19,22 @@ from .config import (
 )
 
 
-def decode_pob_code(code: str) -> str:
+def decode_pob_code(code: str, *, max_bytes: int | None = None) -> str:
     """Decode a Path of Building share code (URL-safe base64 + zlib) into XML text."""
     cleaned = "".join(code.split())
     pad = (-len(cleaned)) % 4
     if pad:
         cleaned += "=" * pad
     raw = base64.urlsafe_b64decode(cleaned.encode("ascii"))
-    return zlib.decompress(raw).decode("utf-8")
+    if max_bytes is None:
+        return zlib.decompress(raw).decode("utf-8")
+    decoder = zlib.decompressobj()
+    xml = decoder.decompress(raw, max_bytes + 1)
+    if len(xml) > max_bytes:
+        raise ValueError("Decoded build is too large")
+    if not decoder.eof:
+        raise ValueError("Incomplete compressed build")
+    return xml.decode("utf-8")
 
 
 def encode_pob_code(xml_text: str) -> str:

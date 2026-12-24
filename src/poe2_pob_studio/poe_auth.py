@@ -11,6 +11,7 @@ import hashlib
 import html
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -19,10 +20,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
 
+MAX_BUILD_BYTES = 16 * 1024 * 1024
 CLIENT_ID = "pob"
 SCOPES = "account:profile account:leagues account:characters account:trade"
 AUTHORIZE_URL = "https://www.pathofexile.com/oauth/authorize"
@@ -54,16 +57,21 @@ def _http_request(
     headers: dict[str, str] | None = None,
     data: bytes | None = None,
     timeout: int = 20,
+    build_site: bool = False,
 ) -> tuple[int, str]:
     req_headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, resp.read().decode("utf-8", errors="replace")
+        opener = urllib.request.build_opener(_BuildRedirect).open if build_site else urllib.request.urlopen
+        with opener(req, timeout=timeout) as resp:
+            body = resp.read(MAX_BUILD_BYTES + 1) if build_site else resp.read()
+            if build_site and len(body) > MAX_BUILD_BYTES:
+                raise PoEAuthError("Build page exceeds 16 MiB")
+            return resp.status, body.decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
+        body = exc.read(400).decode("utf-8", errors="replace")
         raise PoEAuthError(f"HTTP {exc.code} from {url}: {body[:400]}") from exc
     except urllib.error.URLError as exc:
         raise PoEAuthError(f"Network error contacting {url}: {exc.reason}") from exc
@@ -407,23 +415,59 @@ p{{color:#ddd;line-height:1.5}}
 oauth_manager = _OAuthSessionManager()
 
 
+def build_site_url(url: str) -> str:
+    url = url.strip()
+    parsed = urllib.parse.urlsplit(url if "://" in url else "https://" + url)
+    host = parsed.netloc.lower().removeprefix("www.")
+    path = parsed.path.strip("/")
+    if parsed.scheme not in ("http", "https") or not re.fullmatch(r"[\w/-]+", path, re.ASCII):
+        raise PoEAuthError("Invalid build URL. Use an HTTP(S) link with a build id.")
+    if host == "pobb.in" and re.fullmatch(r"(pob/)?[\w-]+", path):
+        return "https://pobb.in/pob/" + path.removeprefix("pob/")
+    if host == "poe.ninja" and re.fullmatch(r"(poe2/)?pob/(raw/)?[\w-]+", path):
+        return "https://poe.ninja/poe2/pob/raw/" + path.split("/")[-1]
+    if host == "pastebin.com" and re.fullmatch(r"(raw/)?[\w-]+", path):
+        return "https://pastebin.com/raw/" + path.split("/")[-1]
+    if ((host in {"poedb.tw", "poe2db.tw"} and path.startswith("pob/"))
+            or (host == "maxroll.gg" and path.startswith("poe2/pob/"))):
+        return f"https://{host}/{path}"
+    raise PoEAuthError("Unsupported build URL. Use pobb.in, poe.ninja/poe2/pob/, "
+                       "pastebin.com, poedb.tw/pob/, poe2db.tw/pob/ or maxroll.gg/poe2/pob/.")
+
+
+class _BuildRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        build_site_url(newurl)  # Apply the same host/path restrictions to redirects.
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch_build_site_code(url: str) -> str:
-    """Fetch a raw PoB share code from a pobb.in or poe.ninja build URL."""
-    u = url.strip()
-    if "pobb.in/" in u:
-        slug = u.split("pobb.in/", 1)[1].strip("/")
-        if slug.startswith("pob/"):
-            slug = slug[4:]
-        raw_url = f"https://pobb.in/pob/{slug}"
-    elif "poe.ninja/" in u and "/pob/" in u:
-        slug = u.split("/pob/", 1)[1].strip("/")
-        if slug.startswith("raw/"):
-            slug = slug[4:]
-        raw_url = f"https://poe.ninja/poe2/pob/raw/{slug}"
-    else:
-        raise PoEAuthError(f"Unsupported build URL (expected pobb.in or poe.ninja/poe2/pob/...): {url}")
-    _, body = _http_request(raw_url, headers={"Accept": "text/plain"})
-    return body.strip()
+    """Return a share code, including for pages embedding XML or compressed data."""
+    from .engine import decode_pob_code, encode_pob_code
+
+    raw_url = build_site_url(url)
+    status, body = _http_request(raw_url, headers={"Accept": "text/plain, text/html"}, build_site=True)
+    if status != 200 or not body.strip():
+        raise PoEAuthError(f"No build returned by {raw_url} (HTTP {status})")
+    body = body.strip().lstrip("\ufeff")
+    if "<" not in body and "&lt;" not in body:
+        return body
+    if body.startswith(("<PathOfBuilding", "<?xml")):
+        return encode_pob_code(body)
+    if "<PathOfBuilding" not in body:
+        body = html.unescape(body)
+    match = re.search(r"<(PathOfBuilding2?)\b.*?</\1\s*>", body, re.S)
+    if match:
+        return encode_pob_code(match.group())
+    # Code copied into a preformatted field can contain line wraps.
+    body = re.sub(r"[\r\n]+[ \t]*", "", body)
+    for candidate in re.finditer(r"e[AFJN][A-Za-z0-9_+/=-]{18,}", body):
+        try:
+            if "<PathOfBuilding" in decode_pob_code(candidate.group(), max_bytes=MAX_BUILD_BYTES):
+                return candidate.group()
+        except (ValueError, zlib.error):
+            continue
+    raise PoEAuthError(f"No embedded PoB code or XML found at {raw_url}")
 
 
 if __name__ == "__main__":

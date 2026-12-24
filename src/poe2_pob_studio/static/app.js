@@ -25,6 +25,12 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+function escapeHTML(value) {
+  const span = document.createElement("span");
+  span.textContent = String(value ?? "");
+  return span.innerHTML.replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
 function fmtNum(v, decimals = 0) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "0";
   return Number(v).toLocaleString(undefined, {
@@ -62,12 +68,12 @@ function renderState() {
   const res = stats.resistances;
   const a = stats.attributes;
 
-  $("engineMeta").textContent = `PoB v${s.pob_version} • Tree ${s.tree_version}`;
-  $("charName").textContent = s.build_name || "Untitled Build";
+  $("engineMeta").textContent = `PoB ${s.pob_version || "PoE2"} • Tree ${s.tree_version || "—"}`;
+  renderBuildName();
   $("charMeta").textContent = `Level ${s.level} ${s.class_name}${
     s.ascendancy_name && s.ascendancy_name !== "None" ? " — " + s.ascendancy_name : ""
   }`;
-  $("treePoints").textContent = `${s.passive_points_used} passives • ${s.ascendancy_points_used} ascendancy`;
+  $("treePoints").textContent = `${s.passive_points_used} passives • ${s.ascendancy_points_used ?? 0} ascendancy`;
 
   // Main skill select
   const sel = $("mainSkillSelect");
@@ -100,7 +106,7 @@ function renderState() {
   // Resources
   const spiritPct = r.spirit > 0 ? Math.max(0, Math.min(100, (r.spirit_unreserved / r.spirit) * 100)) : 0;
   $("resourceBars").innerHTML = [
-    { label: "Life", val: `${fmtNum(r.life_unreserved)} / ${fmtNum(r.life)}`, pct: r.life ? (r.life_unreserved / r.life) * 100 : 0, color: "var(--life)" },
+    { label: "Life", val: `${fmtNum(r.life_unreserved ?? r.life)} / ${fmtNum(r.life)}`, pct: r.life ? ((r.life_unreserved ?? r.life) / r.life) * 100 : 0, color: "var(--life)" },
     { label: "Energy Shield", val: fmtNum(r.energy_shield), pct: r.energy_shield > 0 ? 100 : 0, color: "var(--es)" },
     { label: "Mana", val: `${fmtNum(r.mana_unreserved)} / ${fmtNum(r.mana)}`, pct: r.mana ? (r.mana_unreserved / r.mana) * 100 : 0, color: "var(--mana)" },
     { label: "Spirit (Unreserved)", val: `${fmtNum(r.spirit_unreserved)} / ${fmtNum(r.spirit)}`, pct: spiritPct, color: "var(--spirit)" },
@@ -127,7 +133,7 @@ function renderState() {
       return `<div class="res-pill ${uncapped ? "uncapped" : ""}">
         <div class="r-lbl" style="color:${x.col}">${x.name}</div>
         <div class="r-val" style="color:${x.col}">${x.val === "CI" ? "CI" : x.val + "%"}</div>
-        <div class="r-cap">${x.val === "CI" ? "Immune" : x.over > 0 ? `+${x.over}%` : `cap ${x.max}%`}</div>
+        <div class="r-cap">${x.val === "CI" ? "Immune" : x.over > 0 ? `+${x.over}%` : `cap ${x.max ?? "—"}%`}</div>
       </div>`;
     })
     .join("");
@@ -176,7 +182,7 @@ function renderState() {
   // Warnings
   if (stats.warnings && stats.warnings.length > 0) {
     $("warningsCard").classList.remove("hidden");
-    $("warningsList").innerHTML = stats.warnings.map((w) => `<li>${w}</li>`).join("");
+    $("warningsList").innerHTML = stats.warnings.map((w) => `<li>${escapeHTML(w)}</li>`).join("");
   } else {
     $("warningsCard").classList.add("hidden");
   }
@@ -184,6 +190,7 @@ function renderState() {
   renderSkills(skills);
   renderItems(items);
   renderConfig(config);
+  bindStats();
   if (state.farming) loadFarming(false);
 }
 
@@ -199,9 +206,9 @@ function renderSkills(skills) {
     card.innerHTML = `
       <div class="skill-card-head">
         <div>
-          <span class="skill-title">#${g.index} ${title}</span>
-          ${g.slot ? `<span class="muted small"> • ${g.slot}</span>` : ""}
-          ${g.source ? `<span class="muted small"> (${g.source})</span>` : ""}
+          <span class="skill-title">#${g.index} ${escapeHTML(title)}</span>
+          ${g.slot ? `<span class="muted small"> • ${escapeHTML(g.slot)}</span>` : ""}
+          ${g.source ? `<span class="muted small"> (${escapeHTML(g.source)})</span>` : ""}
         </div>
         <div class="form-actions">
           ${g.is_main ? `<span class="btn btn-sm btn-gold">Main</span>` : `<button class="btn btn-sm" data-setmain="${g.index}">Set Main</button>`}
@@ -212,7 +219,7 @@ function renderSkills(skills) {
         ${g.gems
           .map(
             (gem) => `<span class="gem-chip ${gem.is_support ? "support-gem" : "active-gem"}">
-              ${gem.name || gem.skill_id} <span class="muted">${gem.level}/${gem.quality}%</span>
+              ${escapeHTML(gem.name || gem.skill_id)} <span class="muted">${escapeHTML(gem.level)}/${escapeHTML(gem.quality)}%</span>
             </span>`
           )
           .join("")}
@@ -246,12 +253,12 @@ function renderSkills(skills) {
           .map(
             (s) => `<div class="sup-row">
               <div>
-                <strong>${s.name}</strong>
+                <strong>${escapeHTML(s.name)}</strong>
                 <div class="small muted">Base ${fmtNum(s.base_val, 1)} → ${fmtNum(s.new_val, 1)}</div>
               </div>
               <div style="display:flex;align-items:center;gap:8px">
                 <span class="${s.delta >= 0 ? "delta-pos" : "delta-neg"}">${s.delta >= 0 ? "+" : ""}${fmtNum(s.delta, 1)} (${s.pct >= 0 ? "+" : ""}${fmtNum(s.pct, 1)}%)</span>
-                <button class="btn btn-sm btn-gold" data-addsup="${s.name}">+ Add</button>
+                <button class="btn btn-sm btn-gold" data-addsup="${escapeHTML(s.name)}">+ Add</button>
               </div>
             </div>`
           )
@@ -269,7 +276,7 @@ function renderSkills(skills) {
           };
         });
       } catch (e) {
-        $("supportResults").innerHTML = `<div class="delta-neg">${e.message}</div>`;
+        $("supportResults").innerHTML = `<div class="delta-neg">${escapeHTML(e.message)}</div>`;
       }
     };
   });
@@ -296,24 +303,24 @@ function renderGearSlotBox(slotName, displayLabel, areaClass, itemBySlot) {
   const it = itemBySlot.get(slotName);
   const selected = state.selectedSlot === slotName;
   if (!it) {
-    return `<div class="gear-slot empty ${areaClass} ${selected ? "selected" : ""}" data-slot="${slotName}">
-      <div class="gs-head"><span class="gs-slot">${displayLabel}</span></div>
+    return `<div class="gear-slot empty ${areaClass} ${selected ? "selected" : ""}" data-slot="${escapeHTML(slotName)}">
+      <div class="gs-head"><span class="gs-slot">${escapeHTML(displayLabel)}</span></div>
       <div class="gs-base">Empty</div>
     </div>`;
   }
   const shortName = it.title || it.name.split(",")[0] || it.base_name;
   const metric = itemHeadlineMetric(it);
   const runesHtml = (it.runes || []).length
-    ? `<div class="gs-runes">${it.runes.map((r) => `<span class="rune-pip">${r.replace(" Rune", "")}</span>`).join("")}</div>`
+    ? `<div class="gs-runes">${it.runes.map((r) => `<span class="rune-pip">${escapeHTML(r.replace(" Rune", ""))}</span>`).join("")}</div>`
     : "";
-  return `<div class="gear-slot rarity-${it.rarity || "NORMAL"} ${areaClass} ${selected ? "selected" : ""}" data-slot="${slotName}">
+  return `<div class="gear-slot rarity-${escapeHTML(it.rarity || "NORMAL")} ${areaClass} ${selected ? "selected" : ""}" data-slot="${escapeHTML(slotName)}">
     <div>
       <div class="gs-head">
-        <span class="gs-slot">${displayLabel}</span>
+        <span class="gs-slot">${escapeHTML(displayLabel)}</span>
         ${it.corrupted ? `<span style="color:#e05252;font-size:9px;font-weight:700">CORR</span>` : ""}
       </div>
-      <div class="gs-name">${shortName}</div>
-      ${it.base_name && it.base_name !== shortName ? `<div class="gs-base">${it.base_name}</div>` : ""}
+      <div class="gs-name">${escapeHTML(shortName)}</div>
+      ${it.base_name && it.base_name !== shortName ? `<div class="gs-base">${escapeHTML(it.base_name)}</div>` : ""}
     </div>
     <div>
       ${metric ? `<div class="gs-metric">${metric}</div>` : ""}
@@ -327,8 +334,8 @@ function renderItemInspector(itemBySlot) {
   const it = itemBySlot.get(state.selectedSlot);
   if (!it) {
     el.className = "inspector-card";
-    el.innerHTML = `<div class="insp-header"><div class="insp-slot-tag">${state.selectedSlot}</div><div class="insp-base">Empty Slot</div></div>
-      <div class="muted small" style="text-align:center">Paste an item below to equip or compare into ${state.selectedSlot}.</div>`;
+    el.innerHTML = `<div class="insp-header"><div class="insp-slot-tag">${escapeHTML(state.selectedSlot)}</div><div class="insp-base">Empty Slot</div></div>
+      <div class="muted small" style="text-align:center">Paste an item below to equip or compare into ${escapeHTML(state.selectedSlot)}.</div>`;
     return;
   }
   const props = [];
@@ -356,18 +363,18 @@ function renderItemInspector(itemBySlot) {
     props.push(`<span>Req: <strong>${reqs.join(", ")}</strong></span>`);
   }
   const runesBlock = (it.runes || []).length
-    ? `<div class="gs-runes" style="justify-content:center;margin-bottom:7px">${it.runes.map((r) => `<span class="rune-pip">${r}</span>`).join("")}</div>`
+    ? `<div class="gs-runes" style="justify-content:center;margin-bottom:7px">${it.runes.map((r) => `<span class="rune-pip">${escapeHTML(r)}</span>`).join("")}</div>`
     : "";
   const modsHtml = (it.mods || [])
-    .map((m) => `<div class="mod-${m.kind}">${m.line}</div>`)
+    .map((m) => `<div class="mod-${escapeHTML(m.kind)}">${escapeHTML(m.line)}</div>`)
     .join("");
 
   el.className = `inspector-card rarity-${it.rarity || "NORMAL"}`;
   el.innerHTML = `
     <div class="insp-header">
-      <div class="insp-slot-tag">${it.slot} • ${it.rarity || "NORMAL"}${it.corrupted ? " • CORRUPTED" : ""}</div>
-      <div class="insp-title">${it.title || it.name.split(",")[0]}</div>
-      ${it.base_name ? `<div class="insp-base">${it.base_name}</div>` : ""}
+      <div class="insp-slot-tag">${escapeHTML(it.slot)} • ${escapeHTML(it.rarity || "NORMAL")}${it.corrupted ? " • CORRUPTED" : ""}</div>
+      <div class="insp-title">${escapeHTML(it.title || it.name.split(",")[0])}</div>
+      ${it.base_name ? `<div class="insp-base">${escapeHTML(it.base_name)}</div>` : ""}
     </div>
     ${props.length ? `<div class="insp-props">${props.join("")}</div>` : ""}
     ${runesBlock}
@@ -614,7 +621,7 @@ function renderFarming() {
       return `<div class="farm-card ${sel}" data-stratid="${s.id}">
         <div class="fc-top">
           <div>
-            <div><span class="fc-rank">#${i + 1}</span><span class="fc-name">${s.name}</span></div>
+            <div><span class="fc-rank">#${i + 1}</span><span class="fc-name">${escapeHTML(s.name)}</span></div>
             <div class="fc-sub">
               <span>${s.source}</span>
               <span>•</span>
@@ -669,8 +676,8 @@ function renderStratDetail(s, rates) {
   const rowHtml = (r) => {
     const srcCls = r.source.includes("Trade2 Live") ? "live-t2" : r.source === "poe.ninja" ? "live-nj" : "";
     const nameHtml = r.trade_url
-      ? `<a href="${r.trade_url}" target="_blank" rel="noopener" style="color:#9fc4ff;text-decoration:none">${r.name} ↗</a>`
-      : `<span>${r.name}</span>`;
+      ? `<a href="${r.trade_url}" target="_blank" rel="noopener" style="color:#9fc4ff;text-decoration:none">${escapeHTML(r.name)} ↗</a>`
+      : `<span>${escapeHTML(r.name)}</span>`;
     return `<tr>
       <td>
         <div class="farm-item-cell">
@@ -691,7 +698,7 @@ function renderStratDetail(s, rates) {
   $("farmDetail").innerHTML = `
     <div class="fd-head">
       <div>
-        <h3 class="fd-title">${s.name}</h3>
+        <h3 class="fd-title">${escapeHTML(s.name)}</h3>
         <div class="small muted">${s.source} • ${s.category} • Difficulty ${stars(s.difficulty)} • Investment ${stars(s.investment, 5, "✦")}</div>
         <p class="fd-summary">${s.summary}</p>
       </div>
@@ -927,13 +934,17 @@ function setupTreeCanvas() {
   const canvas = $("treeCanvas");
   const resize = () => {
     const rect = canvas.parentElement.getBoundingClientRect();
-    canvas.width = Math.max(300, Math.floor(rect.width));
-    canvas.height = Math.max(300, Math.floor(rect.height));
+    if (!rect.width || !rect.height) return;
+    clearHover();
+    canvas.width = Math.floor(rect.width);
+    canvas.height = Math.floor(rect.height);
     drawTree();
   };
   new ResizeObserver(resize).observe(canvas.parentElement);
 
+  canvas.addEventListener("mouseleave", () => { clearHover(); drawTree(); });
   canvas.addEventListener("wheel", (e) => {
+    clearHover();
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
@@ -963,7 +974,10 @@ function setupTreeCanvas() {
     if (state.dragging) {
       const dx = e.clientX - state.dragStart.x;
       const dy = e.clientY - state.dragStart.y;
-      if (Math.hypot(dx, dy) > 4) state.dragMoved = true;
+      if (Math.hypot(dx, dy) > 4 && !state.dragMoved) {
+        clearHover();
+        state.dragMoved = true;
+      }
       state.cam.x = state.dragStart.cx - dx / state.cam.scale;
       state.cam.y = state.dragStart.cy - dy / state.cam.scale;
       drawTree();
@@ -979,20 +993,22 @@ function setupTreeCanvas() {
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD) { bestD = d2; closest = n; }
     }
+    const changed = state.hoveredNode !== closest;
     state.hoveredNode = closest;
+    if (changed) previewNode(closest);
     const tt = $("treeTooltip");
     if (closest) {
       const heat = state.heatById.get(closest.id);
       const typeName = { K: "Keystone", N: "Notable", S: "Passive", J: "Jewel Socket", C: "Class Start", A: "Ascendancy Start" }[closest.t] || "Passive";
-      tt.innerHTML = `
-        <div class="tt-name">${closest.dn || "Node " + closest.id}</div>
-        <div class="tt-sub">${typeName}${closest.asc ? " • " + closest.asc : ""} • ${closest.alloc ? "Allocated" : `Path: ${closest.pd ?? "?"} pts`}</div>
-        <div class="tt-stats">${(closest.sd || []).join("<br/>") || "<em>No stats</em>"}</div>
+      if (changed) tt.innerHTML = `
+        <div class="tt-name">${escapeHTML(closest.dn || "Node " + closest.id)}</div>
+        <div class="tt-sub">${typeName}${closest.asc ? " • " + escapeHTML(closest.asc) : ""} • ${closest.alloc ? "Allocated" : `Path: ${closest.pd ?? "?"} pts`}</div>
+        <div class="tt-stats">${(closest.sd || []).map(escapeHTML).join("<br/>") || "<em>No stats</em>"}</div>
         ${heat ? `<div class="tt-heat">${heat.stat}: ${heat.delta >= 0 ? "+" : ""}${fmtNum(heat.delta, 1)} (${heat.per_point_pct >= 0 ? "+" : ""}${fmtNum(heat.per_point_pct, 2)}%/pt over ${heat.point_cost} pts)</div>` : ""}
       `;
-      tt.style.left = `${Math.min(canvas.width - 320, mx + 14)}px`;
-      tt.style.top = `${Math.min(canvas.height - 140, my + 14)}px`;
       tt.classList.remove("hidden");
+      tt.style.left = `${Math.max(0, Math.min(canvas.width - tt.offsetWidth, mx + 14))}px`;
+      tt.style.top = `${Math.max(0, Math.min(canvas.height - tt.offsetHeight - 38, my + 14))}px`;
     } else {
       tt.classList.add("hidden");
     }
@@ -1009,12 +1025,14 @@ function setupTreeCanvas() {
       state.data.stats = res.stats;
       loadGraphData(res.graph, false);
       renderState();
+      await syncHistory(true);
       toast(`${n.alloc ? "Deallocated" : "Allocated"} ${n.dn}`);
     } catch (e) { toast(e.message, true); }
   });
 }
 
 function loadGraphData(graph, recenter = true) {
+  clearHover();
   state.graph = graph;
   state.nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
   if (recenter) fitTree(true);
@@ -1037,7 +1055,7 @@ async function runNodeEval(stat) {
       .map(
         (r) => `<div class="eval-row" data-focusnode="${r.id}">
           <div class="eval-row-top">
-            <span>${r.name}</span>
+            <span>${escapeHTML(r.name)}</span>
             <span class="${r.delta >= 0 ? "delta-pos" : "delta-neg"}">${r.per_point_pct >= 0 ? "+" : ""}${fmtNum(r.per_point_pct, 2)}%/pt</span>
           </div>
           <div class="eval-row-sub">${r.point_cost} pts • Total: ${r.delta >= 0 ? "+" : ""}${fmtNum(r.delta, 1)} (${r.pct >= 0 ? "+" : ""}${fmtNum(r.pct, 1)}%)</div>
@@ -1057,7 +1075,7 @@ async function runNodeEval(stat) {
     });
     drawTree();
   } catch (e) {
-    $("evalList").innerHTML = `<div class="delta-neg">${e.message}</div>`;
+    $("evalList").innerHTML = `<div class="delta-neg">${escapeHTML(e.message)}</div>`;
   }
 }
 
@@ -1125,7 +1143,7 @@ async function loadCharacters() {
       btn.onclick = () => doImportCharacter(btn.dataset.impchar);
     });
   } catch (e) {
-    $("charList").innerHTML = `<div class="delta-neg small">${e.message}</div>`;
+    $("charList").innerHTML = `<div class="delta-neg small">${escapeHTML(e.message)}</div>`;
   }
 }
 
@@ -1137,7 +1155,7 @@ async function doImportCharacter(charName) {
       body: JSON.stringify({ character_name: charName, realm: "poe2" }),
     });
     $("charImportModal").classList.add("hidden");
-    await refreshAll();
+    await loadedBuild(null);
     toast(`Loaded ${charName}!`);
   } catch (e) { toast(e.message, true); }
 }
@@ -1146,13 +1164,14 @@ async function doImportCharacter(charName) {
 async function refreshState() {
   state.data = await api("/api/state");
   renderState();
+  await syncHistory(true);
 }
 
-async function refreshAll() {
+async function refreshAll(recenter = true) {
   const [st, graph] = await Promise.all([api("/api/state"), api("/api/tree/graph")]);
   state.data = st;
   renderState();
-  loadGraphData(graph, true);
+  loadGraphData(graph, recenter);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -1163,7 +1182,9 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll(".tab-panel").forEach((x) => x.classList.remove("active"));
       t.classList.add("active");
       $("tab-" + t.dataset.tab).classList.add("active");
+      if (t.dataset.tab !== "tree") setFullscreen(false);
       if (t.dataset.tab === "tree") drawTree();
+      if (t.dataset.tab === "compare") runAction(refreshLibrary);
       if (t.dataset.tab === "farming") loadFarming(true);
     };
   });
@@ -1181,52 +1202,16 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   $("mainSkillSelect").onchange = async (e) => {
-    await api("/api/character", { method: "POST", body: JSON.stringify({ main_socket_group: Number(e.target.value) }) });
-    await refreshState();
+    await runAction(async () => {
+      await api("/api/character", { method: "POST", body: JSON.stringify({ main_socket_group: Number(e.target.value) }) });
+      await refreshState();
+    });
   };
 
-  $("btnOpenCharImport").onclick = openCharImportModal;
+  onClick("btnOpenCharImport", openCharImportModal);
   $("btnImportManualChar").onclick = () => {
     const name = $("manualCharName").value.trim();
     if (name) doImportCharacter(name);
-  };
-
-  $("btnOpenCodeModal").onclick = () => {
-    $("codeModalTitle").textContent = "Import PoB Code or pobb.in / poe.ninja URL";
-    $("importUrlInput").classList.remove("hidden");
-    $("importUrlInput").value = "";
-    $("codeTextarea").value = "";
-    $("codeModal").classList.remove("hidden");
-  };
-
-  $("btnExportCode").onclick = async () => {
-    try {
-      const res = await api("/api/build/export");
-      $("codeModalTitle").textContent = `Exported PoB Share Code — ${res.build_name}`;
-      $("importUrlInput").classList.add("hidden");
-      $("codeTextarea").value = res.pob_code;
-      $("codeModal").classList.remove("hidden");
-    } catch (e) { toast(e.message, true); }
-  };
-
-  $("btnCopyCode").onclick = async () => {
-    await navigator.clipboard.writeText($("codeTextarea").value);
-    toast("Copied PoB share code to clipboard!");
-  };
-
-  $("btnDoImportCode").onclick = async () => {
-    try {
-      await api("/api/build/import", {
-        method: "POST",
-        body: JSON.stringify({
-          url: $("importUrlInput").value.trim() || null,
-          pob_code: $("codeTextarea").value.trim() || null,
-        }),
-      });
-      $("codeModal").classList.add("hidden");
-      await refreshAll();
-      toast("Imported build!");
-    } catch (e) { toast(e.message, true); }
   };
 
   // Tree controls
@@ -1259,7 +1244,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return `<div class="kv-row"><span>${lbl}</span><span class="${cls}">${obj.delta >= 0 ? "+" : ""}${fmtNum(obj.delta, 1)} (${obj.pct >= 0 ? "+" : ""}${fmtNum(obj.pct, 1)}%)</span></div>`;
       };
       $("compareResult").innerHTML = `
-        <div class="small muted">Slot: <strong>${res.slot}</strong> (${res.current_item} → ${res.candidate_item})</div>
+        <div class="small muted">Slot: <strong>${escapeHTML(res.slot)}</strong> (${escapeHTML(res.current_item)} → ${escapeHTML(res.candidate_item)})</div>
         ${row("DPS", c.dps)}
         ${row("Total EHP", c.total_ehp)}
         ${row("Life", c.life)}
@@ -1270,7 +1255,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ${row("Lightning Res", c.lightning_res)}
         ${row("Chaos Res", c.chaos_res)}
       `;
-    } catch (e) { $("compareResult").innerHTML = `<div class="delta-neg small">${e.message}</div>`; }
+    } catch (e) { $("compareResult").innerHTML = `<div class="delta-neg small">${escapeHTML(e.message)}</div>`; }
   };
 
   $("btnEquipNewItem").onclick = async () => {
@@ -1326,5 +1311,5 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) { toast(e.message, true); }
   };
 
-  refreshAll().catch((e) => toast(e.message, true));
+  setupStudio();
 });

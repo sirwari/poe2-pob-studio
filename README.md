@@ -50,6 +50,68 @@ What `./setup.sh` does automatically:
 
 Then open **http://127.0.0.1:8787** in your browser.
 
+## Working with builds
+
+**Builds** opens your local library. Save the current build, search names and notes, sort by name or last update, or load, duplicate, rename and delete entries. **Save** updates the entry you last loaded or saved in this page. **Save as new** keeps the original. Imports detach the current build from the library so the next save asks for a name. The **Unsaved** marker tracks edits since the last save or load.
+
+The default location is `~/.config/pob-poe2-mcp/library/`. Set `POB_STUDIO_LIBRARY_DIR` before launching to change it. Back up the entire directory, including `index.json` and the UUID-named XML files. Each file is written through a temporary file and an atomic replacement. Names are trimmed and limited to 100 characters.
+
+**History** below the sidebar stats keeps up to 100 snapshots in memory for the web server's shared engine session. Click an entry to jump or use Undo and Redo. Reset returns to the oldest retained snapshot. Editing after undo discards later entries. Loading a build or importing a character starts a new timeline. Restarting clears history. The library persists. Each history row shows the change from the preceding snapshot. Badges on the sidebar briefly show what changed after edits or navigation.
+
+**Compare Builds** accepts a library entry, XML, share code or supported URL. All deltas are **current minus target**. For example, +200 life means the current build has 200 more life. Added nodes belong only to the current build, removed nodes only to the target. Gear is compared by equipped slot and skills by socket group position. The server temporarily loads the target, restores the original XML and name, and leaves history untouched.
+
+**Import** previews a PoB code, XML or URL before loading. Supported links include `pobb.in`, `poe.ninja/poe2/pob/`, `pastebin.com`, `poedb.tw/pob/`, `poe2db.tw/pob/` and `maxroll.gg/poe2/pob/`. URL imports contact the selected site and require a raw build or XML/code embedded in the returned HTML. Pages that generate the build only after running JavaScript may need a pasted code. The web importer limits fetched pages and decoded share codes to 16 MiB each. **PoE2 Import** still opens GGG character import.
+
+**Export PoB** offers **Copy PoB Code** and **Copy Share Link**. The link carries the full build in `#build=` and opens Studio at your current origin. A recipient needs Studio running at that address. Opening the link loads the build automatically and clears the fragment. Share only builds you intend others to read.
+
+Click sidebar numbers for PoB stat breakdowns and modifier sources. Search **Configuration** for additional inputs and clear the search to return to the quick controls. Hover an unallocated passive to estimate DPS, EHP and life including its path when available. Allocation still uses the bridge's existing per-node operation. On small screens, open **Stats** for the sidebar and scroll the tab strip horizontally.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Ctrl/⌘ K | Search commands, navigate with arrows and run with Enter |
+| Ctrl/⌘ S | Save build |
+| Ctrl/⌘ Z / Ctrl/⌘ Shift Z | Undo / redo |
+| Alt 1–6 | Tree, skills, items, configuration, farming, compare |
+| I / C | Import / copy current PoB code |
+| F | Toggle fullscreen tree |
+| ? / Escape | Show shortcuts / close overlay or fullscreen |
+
+Typing in a field keeps its native shortcuts. Escape still closes overlays.
+
+### Local REST API
+
+Send JSON to the local web server. Errors include an `error` message. The web session is shared across tabs. Keep the server bound to localhost.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/library` | Metadata sorted by most recent update |
+| POST | `/api/library` | Save current XML with `name` and optional `notes` |
+| PUT | `/api/library/{id}` | Update `name` or `notes`, optionally `save_current: true` |
+| DELETE | `/api/library/{id}` | Remove the entry and XML |
+| POST | `/api/library/{id}/load`, `/api/library/{id}/duplicate`, `/api/library/{id}/export` | Load, copy or export the saved entry |
+| GET | `/api/history` | Public entries and cursor, excluding snapshot XML |
+| POST | `/api/history/undo`, `/api/history/redo`, `/api/history/jump`, `/api/history/reset` | Restore a snapshot. Jump accepts `{"index": 2}` |
+| POST | `/api/compare` | One of `library_id`, `pob_code`, `url`, `xml` or auto-detected `input` |
+| POST | `/api/build/inspect`, `/api/build/import` | Preview or load `{"input": "..."}`. Also accepts `pob_code`, `url` or `xml` |
+| GET | `/api/build/export`, `/api/state` | Current XML and code, or full UI state |
+| GET | `/api/stat/breakdown?stat=Life` | Output value, breakdown and modifiers |
+| GET | `/api/config/options?search=rage&limit=100` | Active inputs and matching options |
+| POST | `/api/config`, `/api/character`, `/api/tree/modify`, `/api/skills/modify`, `/api/items/add` | Tracked edits with optional `label`. Skill group labels also name the group |
+| GET | `/api/tree/graph`, `/api/farming`, `/api/auth/status`, `/api/auth/characters` | Tree, farming and OAuth reads |
+| POST | `/api/tree/evaluate`, `/api/skills/rank-supports`, `/api/items/compare` | Evaluate candidates without adding history |
+| POST | `/api/farming/refresh`, `/api/auth/start`, `/api/auth/logout`, `/api/auth/import-character` | Economy refresh and OAuth actions |
+
+### Testing without LuaJIT
+
+`poe2_pob_studio.web_server.create_app(engine=fake)` accepts an engine implementing `call(method, params=None)`. The tests use Starlette TestClient with httpx, temporary libraries and mocked build sites. No vendor checkout is needed.
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+for file in src/poe2_pob_studio/static/*.js; do node --check "$file" || exit 1; done
+```
+
 ## Installing the Native Scalpel Plugin (`PoE2 Farm Value`)
 
 ```bash

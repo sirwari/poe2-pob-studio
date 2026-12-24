@@ -6,21 +6,24 @@ import argparse
 import atexit
 import os
 from pathlib import Path
-from typing import Any
+from threading import Lock
 
 import uvicorn
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from .engine import PoBEngine, PoBEngineError, decode_pob_code, encode_pob_code
+from .build_ops import capture_build, compare, resolve
+from .engine import PoBEngine, encode_pob_code
 from .farming import FarmingTracker
+from .history import History
+from .library import Library
 from .poe_auth import (
-    PoEAuthError,
     clear_tokens,
-    fetch_build_site_code,
     fetch_character,
     list_characters,
     oauth_manager,
@@ -28,258 +31,275 @@ from .poe_auth import (
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-_engine = PoBEngine()
-atexit.register(_engine.close)
 
-_farming = FarmingTracker()
-atexit.register(_farming.stop)
+class Studio:
+    """One local session. Serialize whole operations, including temporary comparison loads."""
+
+    def __init__(self, engine=None):
+        self._engine = engine
+        self._farming = None
+        self.history = History()
+        self.library = Library()
+        self.lock = Lock()
+
+    @property
+    def engine(self):
+        if self._engine is None:
+            self._engine = PoBEngine()
+            atexit.register(self._engine.close)
+        return self._engine
+
+    @property
+    def farming(self):
+        if self._farming is None:
+            self._farming = FarmingTracker()
+            atexit.register(self._farming.stop)
+        return self._farming
+
+    def load(self, name, **payload):
+        method = "load_build_xml" if "xml" in payload else "import_character_json"
+        original = self.engine.call("export_build_xml")
+        try:
+            self.engine.call(method, {"name": name, **payload})
+            self.history.baseline(self.engine, name)
+        except Exception:
+            self.engine.call("load_build_xml", {"xml": original["xml"], "name": original.get("build_name")})
+            raise
 
 
 def _err(exc: Exception, status: int = 400) -> JSONResponse:
     return JSONResponse({"error": str(exc)}, status_code=status)
 
 
-async def _json_body(request: Request) -> dict[str, Any]:
-    try:
-        data = await request.json()
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
-
-
 async def index(request: Request) -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
-async def api_state(request: Request) -> JSONResponse:
-    """Return full build snapshot (stats, items, skills, config, auth status)."""
-    try:
-        return JSONResponse(
-            {
-                "stats": _engine.call("get_stats"),
-                "items": _engine.call("get_items", {"include_unequipped": True}),
-                "skills": _engine.call("get_skills"),
-                "config": _engine.call("get_config"),
-                "auth": oauth_manager.status(),
-            }
-        )
-    except Exception as exc:
-        return _err(exc, 500)
-
-
-async def api_tree_graph(request: Request) -> JSONResponse:
-    try:
-        return JSONResponse(_engine.call("get_tree_graph"))
-    except Exception as exc:
-        return _err(exc, 500)
-
-
-async def api_tree_modify(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        res = _engine.call("modify_tree", body)
-        return JSONResponse(
-            {
-                "result": res,
-                "stats": _engine.call("get_stats"),
-                "graph": _engine.call("get_tree_graph"),
-            }
-        )
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_tree_evaluate(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        res = _engine.call("evaluate_nodes", body)
-        return JSONResponse(res)
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_character(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        _engine.call("set_character", body)
-        return JSONResponse(
-            {
-                "stats": _engine.call("get_stats"),
-                "skills": _engine.call("get_skills"),
-            }
-        )
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_build_import(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        pob_code = body.get("pob_code")
-        url = body.get("url")
-        xml = body.get("xml")
-        name = body.get("name") or "Imported Build"
-        if url:
-            pob_code = fetch_build_site_code(url)
-        if pob_code:
-            xml = decode_pob_code(pob_code)
-        if not xml:
-            raise ValueError("Provide pob_code, url, or xml")
-        _engine.call("load_build_xml", {"xml": xml, "name": name})
-        return JSONResponse({"ok": True})
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_build_export(request: Request) -> JSONResponse:
-    try:
-        res = _engine.call("export_build_xml")
-        xml = res["xml"]
-        return JSONResponse(
-            {
-                "build_name": res.get("build_name"),
-                "pob_code": encode_pob_code(xml),
-                "xml": xml,
-            }
-        )
-    except Exception as exc:
-        return _err(exc, 500)
-
-
-async def api_skills_modify(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        skills = _engine.call("modify_skill_group", body)
-        return JSONResponse({"skills": skills, "stats": _engine.call("get_stats")})
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_skills_rank_supports(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        return JSONResponse(_engine.call("rank_supports", body))
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_item_compare(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        return JSONResponse(_engine.call("compare_item", body))
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_item_add(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        res = _engine.call("add_item", body)
-        return JSONResponse(
-            {
-                "result": res,
-                "items": _engine.call("get_items", {"include_unequipped": True}),
-                "stats": _engine.call("get_stats"),
-            }
-        )
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_config_set(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        cfg = _engine.call("set_config", body)
-        return JSONResponse({"config": cfg, "stats": _engine.call("get_stats")})
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_auth_status(request: Request) -> JSONResponse:
-    return JSONResponse(oauth_manager.status())
-
-
-async def api_auth_start(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        res = oauth_manager.start(
-            open_browser=bool(body.get("open_browser", True)),
-            timeout_seconds=int(body.get("timeout_seconds", 300)),
-        )
-        return JSONResponse(res)
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_auth_logout(request: Request) -> JSONResponse:
-    clear_tokens()
-    return JSONResponse(oauth_manager.status())
-
-
-async def api_auth_characters(request: Request) -> JSONResponse:
-    try:
-        realm = request.query_params.get("realm", "poe2")
-        chars = list_characters(realm=realm)
-        return JSONResponse({"realm": realm, "characters": chars})
-    except (PoEAuthError, PoBEngineError) as exc:
-        return _err(exc)
-
-
-async def api_auth_import_character(request: Request) -> JSONResponse:
-    try:
-        body = await _json_body(request)
-        char_name = body.get("character_name")
-        realm = body.get("realm", "poe2")
-        if not char_name:
-            raise ValueError("Missing character_name")
-        payload = fetch_character(character_name=char_name, realm=realm)
-        _engine.call("import_character_json", {"character_json": payload, "name": char_name})
-        return JSONResponse({"ok": True, "character_name": char_name})
-    except Exception as exc:
-        return _err(exc)
-
-
-async def api_farming_snapshot(request: Request) -> JSONResponse:
-    try:
-        stats = None
-        items = None
+def endpoint(handler):
+    async def dispatch(request: Request):
         try:
-            stats = _engine.call("get_stats")
-            items = _engine.call("get_items", {"include_unequipped": False})
-        except Exception:
-            pass
-        snap = _farming.get_snapshot(stats=stats, items_data=items)
-        return JSONResponse(snap, headers={"Access-Control-Allow-Origin": "*"})
-    except Exception as exc:
-        return _err(exc, 500)
+            body = await request.json() if await request.body() else {}
+            if not isinstance(body, dict):
+                raise ValueError("Expected a JSON object")
+            studio = request.app.state.studio
+
+            def execute():
+                with studio.lock:
+                    return handler(studio, request, body)
+
+            result = await run_in_threadpool(execute)
+            return result if isinstance(result, JSONResponse) else JSONResponse(result)
+        except FileNotFoundError as exc:
+            return _err(exc, 404)
+        except Exception as exc:
+            return _err(exc)
+
+    dispatch.__name__ = handler.__name__
+    return dispatch
 
 
-async def api_farming_refresh(request: Request) -> JSONResponse:
+@endpoint
+def api_state(studio, request, body):
+    engine = studio.engine
+    return {
+        "stats": engine.call("get_stats"),
+        "items": engine.call("get_items", {"include_unequipped": True}),
+        "skills": engine.call("get_skills"),
+        "config": engine.call("get_config"),
+        "auth": oauth_manager.status(),
+    }
+
+
+def engine_action(method):
+    @endpoint
+    def action(studio, request, body):
+        return studio.engine.call(method, body)
+    return action
+
+
+def edit(method, result_key):
+    @endpoint
+    def action(studio, request, body):
+        engine = studio.engine
+        result, stats = studio.history.edit(engine, method, body)
+        response = {"stats": stats}
+        if result_key:
+            response[result_key] = result
+        if method == "modify_tree":
+            response["graph"] = engine.call("get_tree_graph")
+        elif method == "set_character":
+            response["skills"] = engine.call("get_skills")
+        elif method == "add_item":
+            response["items"] = engine.call("get_items", {"include_unequipped": True})
+        return response
+    return action
+
+
+@endpoint
+def api_history(studio, request, body):
+    history = studio.history
+    action = request.path_params.get("action")
+    if action:
+        indexes = {"undo": history.cursor - 1, "redo": history.cursor + 1,
+                   "reset": 0, "jump": body.get("index")}
+        if action not in indexes:
+            raise ValueError("Unknown history action")
+        history.move(studio.engine, indexes[action])
+    return history.public()
+
+
+@endpoint
+def api_library(studio, request, body):
+    library = studio.library
+    key = request.path_params.get("key")
+    action = request.path_params.get("action")
+    if request.method in ("GET", "HEAD"):
+        return {"builds": library.list()}
+    if request.method == "DELETE":
+        library.delete(key)
+        return {"ok": True}
+    if action == "duplicate":
+        return {"build": library.save({}, duplicate=key)}
+    if action:
+        info, xml = library.get(key)
+        if action == "load":
+            studio.load(info["name"], xml=xml)
+            return {"ok": True}
+        if action == "export":
+            return {"pob_code": encode_pob_code(xml), "xml": xml}
+        raise ValueError("Unknown library action")
+    if not isinstance(body.get("save_current", False), bool):
+        raise ValueError("save_current must be a boolean")
+    save = key is None or body.get("save_current")
+    capture = (lambda: capture_build(studio.engine)) if save else None
+    return {"build": library.save(body, key, capture=capture)}
+
+
+@endpoint
+def api_build_inspect(studio, request, body):
+    _, info = resolve(body)
+    return info
+
+
+@endpoint
+def api_build_import(studio, request, body):
+    xml, info = resolve(body)
+    studio.load(info["name"], xml=xml)
+    return {"ok": True}
+
+
+@endpoint
+def api_compare(studio, request, body):
+    if "library_id" in body:
+        info, xml = studio.library.get(body["library_id"])
+    else:
+        xml, info = resolve(body)
+    return compare(studio.engine, xml, info["name"])
+
+
+@endpoint
+def api_build_export(studio, request, body):
+    result = studio.engine.call("export_build_xml")
+    return {**result, "pob_code": encode_pob_code(result["xml"])}
+
+
+@endpoint
+def api_breakdown(studio, request, body):
+    stat = request.query_params.get("stat", "").strip()
+    if not stat:
+        raise ValueError("Missing stat name")
+    return studio.engine.call("get_stat_breakdown", {"stat": stat})
+
+
+@endpoint
+def api_options(studio, request, body):
+    params = request.query_params
+    limit = max(1, min(500, int(params.get("limit", 100))))
+    config = studio.engine.call("get_config", {"search": params.get("search", ""), "limit": limit})
+    return {"active_inputs": config.get("active_inputs") or {},
+            "matching_options": config.get("matching_options") or []}
+
+
+@endpoint
+def api_auth_status(studio, request, body):
+    return oauth_manager.status()
+
+
+@endpoint
+def api_auth_start(studio, request, body):
+    return oauth_manager.start(open_browser=bool(body.get("open_browser", True)),
+                               timeout_seconds=int(body.get("timeout_seconds", 300)))
+
+
+@endpoint
+def api_auth_logout(studio, request, body):
+    clear_tokens()
+    return oauth_manager.status()
+
+
+@endpoint
+def api_auth_characters(studio, request, body):
+    realm = request.query_params.get("realm", "poe2")
+    return {"realm": realm, "characters": list_characters(realm=realm)}
+
+
+@endpoint
+def api_auth_import_character(studio, request, body):
+    name = body.get("character_name")
+    if not name:
+        raise ValueError("Missing character_name")
+    payload = fetch_character(character_name=name, realm=body.get("realm", "poe2"))
+    studio.load(name, character_json=payload)
+    return {"ok": True, "character_name": name}
+
+
+@endpoint
+def api_farming_snapshot(studio, request, body):
+    stats = items = None
     try:
-        body = await _json_body(request)
-        include_trade2 = bool(body.get("include_trade2", False))
-        force = bool(body.get("force", True))
-        res = _farming.trigger_async_refresh(include_trade2=include_trade2, force=force)
-        return JSONResponse(res, headers={"Access-Control-Allow-Origin": "*"})
-    except Exception as exc:
-        return _err(exc, 500)
+        stats = studio.engine.call("get_stats")
+        items = studio.engine.call("get_items", {"include_unequipped": False})
+    except Exception:
+        pass
+    snap = studio.farming.get_snapshot(stats=stats, items_data=items)
+    return JSONResponse(snap, headers={"Access-Control-Allow-Origin": "*"})
 
 
-app = Starlette(
-    routes=[
+@endpoint
+def api_farming_refresh(studio, request, body):
+    result = studio.farming.trigger_async_refresh(
+        include_trade2=bool(body.get("include_trade2", False)), force=bool(body.get("force", True)))
+    return JSONResponse(result, headers={"Access-Control-Allow-Origin": "*"})
+
+
+async def http_error(request, exc):
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers=exc.headers)
+
+
+def create_app(engine=None):
+    application = Starlette(exception_handlers={HTTPException: http_error}, routes=[
         Route("/", index),
         Route("/api/state", api_state),
-        Route("/api/tree/graph", api_tree_graph),
-        Route("/api/tree/modify", api_tree_modify, methods=["POST"]),
-        Route("/api/tree/evaluate", api_tree_evaluate, methods=["POST"]),
-        Route("/api/character", api_character, methods=["POST"]),
+        Route("/api/tree/graph", engine_action("get_tree_graph")),
+        Route("/api/tree/modify", edit("modify_tree", "result"), methods=["POST"]),
+        Route("/api/tree/evaluate", engine_action("evaluate_nodes"), methods=["POST"]),
+        Route("/api/character", edit("set_character", None), methods=["POST"]),
         Route("/api/build/import", api_build_import, methods=["POST"]),
+        Route("/api/build/inspect", api_build_inspect, methods=["POST"]),
         Route("/api/build/export", api_build_export),
-        Route("/api/skills/modify", api_skills_modify, methods=["POST"]),
-        Route("/api/skills/rank-supports", api_skills_rank_supports, methods=["POST"]),
-        Route("/api/items/compare", api_item_compare, methods=["POST"]),
-        Route("/api/items/add", api_item_add, methods=["POST"]),
-        Route("/api/config", api_config_set, methods=["POST"]),
+        Route("/api/compare", api_compare, methods=["POST"]),
+        Route("/api/library", api_library, methods=["GET", "POST"]),
+        Route("/api/library/{key}", api_library, methods=["PUT", "DELETE"]),
+        Route("/api/library/{key}/{action}", api_library, methods=["POST"]),
+        Route("/api/history", api_history),
+        Route("/api/history/{action}", api_history, methods=["POST"]),
+        Route("/api/stat/breakdown", api_breakdown),
+        Route("/api/config/options", api_options),
+        Route("/api/skills/modify", edit("modify_skill_group", "skills"), methods=["POST"]),
+        Route("/api/skills/rank-supports", engine_action("rank_supports"), methods=["POST"]),
+        Route("/api/items/compare", engine_action("compare_item"), methods=["POST"]),
+        Route("/api/items/add", edit("add_item", "result"), methods=["POST"]),
+        Route("/api/config", edit("set_config", "config"), methods=["POST"]),
         Route("/api/auth/status", api_auth_status),
         Route("/api/auth/start", api_auth_start, methods=["POST"]),
         Route("/api/auth/logout", api_auth_logout, methods=["POST"]),
@@ -288,8 +308,12 @@ app = Starlette(
         Route("/api/farming", api_farming_snapshot),
         Route("/api/farming/refresh", api_farming_refresh, methods=["POST"]),
         Mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static"),
-    ]
-)
+    ])
+    application.state.studio = Studio(engine)
+    return application
+
+
+app = create_app()
 
 
 def main() -> None:
@@ -301,17 +325,18 @@ def main() -> None:
     args = parser.parse_args()
 
     # Pre-warm engine and optionally load a build
-    _engine.call("get_status")
+    studio = app.state.studio
+    studio.engine.call("get_status")
     if args.load:
         p = Path(args.load).expanduser().resolve()
         if p.exists():
-            _engine.call("load_build_xml", {"xml": p.read_text(encoding="utf-8"), "name": p.stem})
+            studio.load(p.stem, xml=p.read_text(encoding="utf-8"))
     elif args.character:
         payload = fetch_character(character_name=args.character, realm="poe2")
-        _engine.call("import_character_json", {"character_json": payload, "name": args.character})
+        studio.load(args.character, character_json=payload)
 
     # Start periodic live farming economy poller (15m poe.ninja + 60m Trade2)
-    _farming.start_background_loop()
+    studio.farming.start_background_loop()
 
     print(f"PoE2 PoB Studio Web UI running at http://{args.host}:{args.port}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

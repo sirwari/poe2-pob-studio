@@ -4,10 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PoE2 PoB Studio</title>
-  <link rel="stylesheet" href="/static/style.css?v=5" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f170b'/%3E%3Cpath d='M11 7v18M21 7v18' stroke='%23dfb86b' stroke-width='4'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/style.css?v=6" />
 </head>
 <body>
   <header class="topbar">
+    <button id="btnStats" class="btn mobile-only">Stats</button>
     <div class="brand">
       <div class="brand-crest">II</div>
       <div>
@@ -26,14 +28,20 @@
         <span>Main Skill</span>
         <select id="mainSkillSelect"></select>
       </label>
-      <button class="btn btn-gold" id="btnOpenCharImport">PoE2 Import</button>
-      <button class="btn" id="btnOpenCodeModal">Code / URL</button>
+      <button class="btn btn-gold" id="btnLibrary">Builds</button>
+      <button class="btn" id="btnSave" title="Save current build (Ctrl/⌘ S)">Save</button>
+      <button class="btn" id="btnOpenCharImport">PoE2 Import</button>
+      <button class="btn" id="btnOpenCodeModal">Import</button>
       <button class="btn" id="btnExportCode">Export PoB</button>
+      <button class="btn" id="btnPalette" title="Commands (Ctrl/⌘ K)">Commands</button>
+      <button class="btn" id="btnHelp" aria-label="Keyboard shortcuts">?</button>
     </div>
   </header>
 
   <div class="layout">
+    <div class="mobile-only" id="sidebarShade"></div>
     <aside class="sidebar" id="sidebar">
+      <button class="btn mobile-only" id="btnCloseStats">Close stats</button>
       <div class="stat-card hero-dps">
         <div class="stat-label" id="dpsLabel">Combined DPS</div>
         <div class="hero-value" id="dpsValue">—</div>
@@ -65,6 +73,15 @@
         <div class="section-title">Warnings</div>
         <ul id="warningsList"></ul>
       </div>
+      <div class="stat-card timeline">
+        <div class="toolbar">
+          <button class="btn btn-sm" aria-expanded="true" id="btnHistory">History ▾</button>
+          <button class="btn btn-sm" id="btnUndo" disabled>Undo</button>
+          <button class="btn btn-sm" id="btnRedo" disabled>Redo</button>
+          <button class="btn btn-sm" id="btnReset" disabled>Reset</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
     </aside>
 
     <main class="main-pane">
@@ -74,12 +91,14 @@
         <button class="tab" data-tab="items">Equipment &amp; Compare</button>
         <button class="tab" data-tab="config">Configuration</button>
         <button class="tab" data-tab="farming">Farming Strats</button>
+        <button class="tab" data-tab="compare">Compare Builds</button>
       </nav>
 
       <!-- TAB 1: PASSIVE TREE -->
       <section class="tab-panel active" id="tab-tree">
         <div class="tree-toolbar">
           <input type="text" id="treeSearch" placeholder="Search nodes or stats (e.g. armour, bleed, sword, life)..." />
+          <button class="btn btn-sm" id="btnFullscreen" title="Toggle fullscreen (F)">Fullscreen</button>
           <div class="tree-controls">
             <button class="btn btn-sm" id="btnFitAlloc">Focus Build</button>
             <button class="btn btn-sm" id="btnFitAll">Fit Full Tree</button>
@@ -192,7 +211,12 @@
 
       <!-- TAB 4: CONFIGURATION -->
       <section class="tab-panel" id="tab-config">
-        <div class="config-layout">
+        <div class="toolbar config-search">
+          <input type="text" id="configQuery" placeholder="Search all configuration options…" />
+          <button class="btn" id="btnClearConfig">Clear</button>
+        </div>
+        <div class="hidden" id="configMatches"></div>
+        <div class="config-layout" id="quickConfig">
           <div class="config-card">
             <div class="section-title">Combat &amp; Enemy Configuration</div>
             <div class="config-grid">
@@ -274,6 +298,21 @@
           </div>
         </div>
       </section>
+      <section class="tab-panel" id="tab-compare">
+        <div class="compare-workspace stack">
+          <div class="config-card stack">
+            <div class="section-title">Compare current build with a target</div>
+            <select id="compareSaved" aria-label="Saved build"><option value="">Choose a saved build…</option></select>
+            <textarea id="compareInput" rows="3" placeholder="Or paste a PoB code, URL or XML…"></textarea>
+            <div class="toolbar">
+              <button class="btn btn-gold" id="btnCompareBuild">Compare</button>
+              <button class="btn" id="btnClearCompare">Clear</button>
+              <span class="muted">Changes show current minus target.</span>
+            </div>
+          </div>
+          <div id="compareOutput" class="stack"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -306,17 +345,66 @@
         <button class="icon-btn" data-close="codeModal">&times;</button>
       </div>
       <div class="modal-body">
-        <input type="text" id="importUrlInput" placeholder="pobb.in or poe.ninja build URL (optional)" style="width:100%;margin-bottom:8px" />
-        <textarea id="codeTextarea" rows="8" placeholder="Paste PoB share code here..."></textarea>
-        <div class="form-actions" style="margin-top:10px">
-          <button class="btn btn-gold" id="btnDoImportCode">Import Build</button>
-          <button class="btn" id="btnCopyCode">Copy Code</button>
+        <textarea id="codeTextarea" rows="8" placeholder="Paste PoB code, build URL or XML…"></textarea>
+        <p id="buildPreview" class="muted" aria-live="polite"></p>
+        <div class="form-actions">
+          <button class="btn btn-gold" id="btnDoImportCode">Preview Build</button>
+          <button class="btn" id="btnCopyCode">Copy PoB Code</button>
+          <button class="btn" id="btnCopyLink">Copy Share Link</button>
         </div>
       </div>
     </div>
   </div>
 
+  <div class="modal-backdrop hidden" id="libraryModal">
+    <div class="modal" role="dialog" aria-label="Build library">
+      <div class="modal-header">
+        <h3>Build Library</h3>
+        <button class="icon-btn" data-close="libraryModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body stack">
+        <div id="libraryCurrent"></div>
+        <div class="toolbar">
+          <button class="btn btn-gold" id="btnSaveCurrent">Save current</button>
+          <button class="btn" id="btnSaveAs">Save as new…</button>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="libraryQuery" placeholder="Search builds and notes…" />
+          <select id="librarySort" aria-label="Sort builds">
+            <option value="updated">Recently updated</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
+        <div id="libraryList" class="stack"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="detailModal">
+    <div class="modal" role="dialog" aria-labelledby="detailTitle">
+      <div class="modal-header">
+        <h3 id="detailTitle"></h3>
+        <button class="icon-btn" data-close="detailModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body stack" id="detailBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="paletteModal">
+    <div class="modal" role="dialog" aria-label="Command palette">
+      <div class="modal-header">
+        <h3>Commands</h3>
+        <button class="icon-btn" data-close="paletteModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body stack">
+        <input type="text" id="paletteQuery" placeholder="Find an action…" autocomplete="off" />
+        <div id="paletteList"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast hidden" id="toast"></div>
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
+  <script src="/static/studio.js?v=1"></script>
 </body>
 </html>
