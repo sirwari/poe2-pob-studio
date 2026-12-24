@@ -1,0 +1,11 @@
+{
+  "manifestVersion": 1,
+  "id": "poe2-farm-value",
+  "version": "1.0.0",
+  "name": "PoE2 Farm Value",
+  "description": "Live PoE2 farming strategy profitability (Maxroll 1.0/1.0.1) using Scalpel prices + optional PoE2 PoB Studio Trade2 tablet & Build-Fit sync",
+  "author": "sirwari",
+  "homepage": "https://github.com/sirwari/poe2-pob-studio",
+  "scalpelMinVersion": ">=0.9.13-rc3",
+  "poeVersions": [2]
+}

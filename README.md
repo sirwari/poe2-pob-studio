@@ -2,7 +2,8 @@
 
 A portable, headless **Path of Building (Path of Exile 2)** toolkit with:
 
-- **Interactive Local Web UI** (`http://localhost:8787`) — zoomable/pannable HTML5 Canvas passive skill tree (real PoE2 `1_0` geometry with click-to-allocate & DPS/EHP node power heatmaps), PoB stats sidebar, equipment viewer + live item comparator, skill groups + support gem optimizer, configuration panel, and one-click PoB share code import/export.
+- **Interactive Local Web UI** (`http://localhost:8787`) — zoomable/pannable HTML5 Canvas passive skill tree (real PoE2 `1_0` geometry with click-to-allocate & DPS/EHP node power heatmaps), PoB stats sidebar, equipment paper-doll viewer + live item comparator, skill groups + support gem optimizer, configuration panel, **live Farming Strats tracker** (`poe.ninja` + `Trade2` tablets + PoB Build-Fit), and one-click PoB share code import/export.
+- **Native Scalpel Plugin (`poe2-farm-value`)** — brings the live Farming Strats tracker straight into Scalpel as a tab & in-game overlay using Scalpel's native live prices plus automatic localhost sync with PoE2 PoB Studio for Trade2 tablet medians and PoB Build-Fit grades.
 - **27-Tool MCP Server (`pob-poe2`)** — lets AI assistants (Antigravity, Claude Code, Cursor, etc.) run real PoB-PoE2 calculations instead of guessing.
 - **One-Time GGG OAuth2 Character Importer** — pulls your live PoE2 characters directly from `api.pathofexile.com` using PoB-PoE2's official PKCE OAuth flow (`localhost:49082–49084`), saving a refresh token locally (`~/.config/pob-poe2-mcp/auth.json`).
 
@@ -30,6 +31,17 @@ What `./setup.sh` does automatically:
 ```
 
 Then open **http://127.0.0.1:8787** in your browser.
+
+## Installing the Native Scalpel Plugin (`PoE2 Farm Value`)
+
+```bash
+./scalpel-plugin/install.sh
+```
+
+This syncs `src/poe2_pob_studio/data/farming_strats.json` into `scalpel-plugin/poe2-farm-value/plugin.js`, installs it into `~/.config/scalpel/plugins/poe2-farm-value/`, and registers it in `~/.config/scalpel/plugins/installed.json`. Restart Scalpel to see the **Farm Value** tab and bind a hotkey for the in-game overlay.
+
+- **Standalone mode:** Uses Scalpel's built-in live economy (`ctx.prices`) even when PoE2 PoB Studio is closed.
+- **PoB Studio sync mode:** When `./run-web.sh` is running on `127.0.0.1:8787`, the plugin automatically pulls live GGG Trade2 rolled tablet medians, clickable Trade2 links, and live PoB Build-Fit scores (`S/A/B/C`) for your character.
 
 ## Connecting Your Path of Exile 2 Account (One-Time)
 
