@@ -11,7 +11,12 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-from .config import resolve_bridge_script, resolve_pob_dir, resolve_runtime_dir
+from .config import (
+    find_luajit_in_runtime,
+    resolve_bridge_script,
+    resolve_pob_dir,
+    resolve_runtime_dir,
+)
 
 
 def decode_pob_code(code: str) -> str:
@@ -47,9 +52,13 @@ class PoBEngine:
         self.src_dir = self.pob_dir / "src"
         self.runtime_dir = runtime_dir or resolve_runtime_dir(self.pob_dir)
         self.bridge_script = bridge_script or resolve_bridge_script()
-        self.luajit_bin = Path(
-            os.environ.get("POB_LUAJIT_BIN", str(self.runtime_dir / "bin" / "luajit"))
-        )
+        env_bin = os.environ.get("POB_LUAJIT_BIN")
+        if env_bin:
+            self.luajit_bin = Path(env_bin)
+        else:
+            found_bin = find_luajit_in_runtime(self.runtime_dir)
+            default_name = "luajit.exe" if os.name == "nt" else "luajit"
+            self.luajit_bin = found_bin or (self.runtime_dir / "bin" / default_name)
         self._lock = threading.Lock()
         self._proc: subprocess.Popen[str] | None = None
         self._req_id = 0
@@ -61,10 +70,19 @@ class PoBEngine:
 
         env = os.environ.copy()
         env["LUA_PATH"] = "../runtime/lua/?.lua;../runtime/lua/?/init.lua;./?.lua;;"
-        env["LUA_CPATH"] = f"{self.runtime_dir / 'lib' / '?.so'};;"
-        existing_ld = env.get("LD_LIBRARY_PATH", "")
+        bin_dir = str(self.runtime_dir / "bin")
         lib_dir = str(self.runtime_dir / "lib")
-        env["LD_LIBRARY_PATH"] = f"{lib_dir}:{existing_ld}" if existing_ld else lib_dir
+        if os.name == "nt":
+            env["LUA_CPATH"] = (
+                f"{self.runtime_dir / 'lib' / '?.dll'};"
+                f"{self.runtime_dir / 'bin' / '?.dll'};;"
+            )
+            existing_path = env.get("PATH", "")
+            env["PATH"] = f"{bin_dir};{lib_dir};{existing_path}" if existing_path else f"{bin_dir};{lib_dir}"
+        else:
+            env["LUA_CPATH"] = f"{self.runtime_dir / 'lib' / '?.so'};;"
+            existing_ld = env.get("LD_LIBRARY_PATH", "")
+            env["LD_LIBRARY_PATH"] = f"{lib_dir}:{existing_ld}" if existing_ld else lib_dir
 
         self._proc = subprocess.Popen(
             [str(self.luajit_bin), str(self.bridge_script)],
@@ -73,6 +91,8 @@ class PoBEngine:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
             env=env,
         )

@@ -35,12 +35,18 @@ function GetVirtualScreenSize()
 	return 1920, 1080
 end
 
--- Real zlib Deflate / Inflate via LuaJIT FFI (libz.so.1)
+-- Real zlib Deflate / Inflate via LuaJIT FFI (libz.so.1 / zlib1.dll)
 do
 	local ok_ffi, ffi = pcall(require, "ffi")
 	if ok_ffi then
-		local ok_z, zlib = pcall(ffi.load, "z")
-		if ok_z then
+		local ok_z, zlib
+		for _, libname in ipairs({ "z", "zlib1", "zlib", "zlibwapi" }) do
+			ok_z, zlib = pcall(ffi.load, libname)
+			if ok_z and zlib then
+				break
+			end
+		end
+		if ok_z and zlib then
 			ffi.cdef[[
 				unsigned long compressBound(unsigned long sourceLen);
 				int compress2(uint8_t *dest, unsigned long *destLen,
@@ -1899,6 +1905,7 @@ while true do
 	if not line then
 		break
 	end
+	line = line:gsub("\r$", "")
 	if line ~= "" then
 		local req, _, decErr = dkjson.decode(line)
 		local resp

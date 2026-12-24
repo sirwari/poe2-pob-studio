@@ -7,6 +7,24 @@ A portable, headless **Path of Building (Path of Exile 2)** toolkit with:
 - **27-Tool MCP Server (`pob-poe2`)** — lets AI assistants (Antigravity, Claude Code, Cursor, etc.) run real PoB-PoE2 calculations instead of guessing.
 - **One-Time GGG OAuth2 Character Importer** — pulls your live PoE2 characters directly from `api.pathofexile.com` using PoB-PoE2's official PKCE OAuth flow (`localhost:49082–49084`), saving a refresh token locally (`~/.config/pob-poe2-mcp/auth.json`).
 
+## Quick Start (Windows)
+
+Prerequisites: `git`, `python` (3.10+), and Visual Studio Build Tools with **Desktop development with C++** (`vcvars64.bat`).
+
+```powershell
+git clone <your-repo-url> poe2-pob-studio
+cd poe2-pob-studio
+.\setup.ps1 -RegisterAntigravity
+```
+
+Run the Web UI or MCP server on Windows:
+
+```powershell
+.\run-web.ps1
+# Optional: .\run-web.ps1 --port 8787 --load C:\path\to\build.xml
+.\run-mcp.ps1
+```
+
 ## Quick Start (Linux / macOS)
 
 Prerequisites: `git`, `python3`, `make`, and a C compiler (`gcc` or `clang`).

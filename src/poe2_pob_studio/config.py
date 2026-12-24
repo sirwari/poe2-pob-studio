@@ -36,8 +36,17 @@ def resolve_pob_dir() -> Path:
             if (p / "src" / "Launch.lua").exists():
                 return p
     raise FileNotFoundError(
-        "Could not find PathOfBuilding-PoE2 checkout. Run ./setup.sh or set POB_DIR."
+        "Could not find PathOfBuilding-PoE2 checkout. Run ./setup.ps1 (Windows) or ./setup.sh (Linux/macOS), or set POB_DIR."
     )
+
+
+def find_luajit_in_runtime(runtime_dir: Path) -> Path | None:
+    names = ("luajit.exe", "luajit") if os.name == "nt" else ("luajit", "luajit.exe")
+    for name in names:
+        cand = runtime_dir / "bin" / name
+        if cand.exists():
+            return cand
+    return None
 
 
 def resolve_runtime_dir(pob_dir: Path | None = None) -> Path:
@@ -52,10 +61,10 @@ def resolve_runtime_dir(pob_dir: Path | None = None) -> Path:
     for cand in candidates:
         if cand:
             p = Path(cand).expanduser().resolve()
-            if (p / "bin" / "luajit").exists():
+            if find_luajit_in_runtime(p) is not None:
                 return p
     raise FileNotFoundError(
-        "Could not find compiled LuaJIT runtime. Run ./setup.sh or set POB_RUNTIME_DIR."
+        "Could not find compiled LuaJIT runtime. Run ./setup.ps1 (Windows) or ./setup.sh (Linux/macOS), or set POB_RUNTIME_DIR."
     )
 
 
