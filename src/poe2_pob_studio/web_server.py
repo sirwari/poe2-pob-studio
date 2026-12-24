@@ -16,6 +16,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from .engine import PoBEngine, PoBEngineError, decode_pob_code, encode_pob_code
+from .farming import FarmingTracker
 from .poe_auth import (
     PoEAuthError,
     clear_tokens,
@@ -29,6 +30,9 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 _engine = PoBEngine()
 atexit.register(_engine.close)
+
+_farming = FarmingTracker()
+atexit.register(_farming.stop)
 
 
 def _err(exc: Exception, status: int = 400) -> JSONResponse:
@@ -235,6 +239,32 @@ async def api_auth_import_character(request: Request) -> JSONResponse:
         return _err(exc)
 
 
+async def api_farming_snapshot(request: Request) -> JSONResponse:
+    try:
+        stats = None
+        items = None
+        try:
+            stats = _engine.call("get_stats")
+            items = _engine.call("get_items", {"include_unequipped": False})
+        except Exception:
+            pass
+        snap = _farming.get_snapshot(stats=stats, items_data=items)
+        return JSONResponse(snap, headers={"Access-Control-Allow-Origin": "*"})
+    except Exception as exc:
+        return _err(exc, 500)
+
+
+async def api_farming_refresh(request: Request) -> JSONResponse:
+    try:
+        body = await _json_body(request)
+        include_trade2 = bool(body.get("include_trade2", False))
+        force = bool(body.get("force", True))
+        res = _farming.trigger_async_refresh(include_trade2=include_trade2, force=force)
+        return JSONResponse(res, headers={"Access-Control-Allow-Origin": "*"})
+    except Exception as exc:
+        return _err(exc, 500)
+
+
 app = Starlette(
     routes=[
         Route("/", index),
@@ -255,6 +285,8 @@ app = Starlette(
         Route("/api/auth/logout", api_auth_logout, methods=["POST"]),
         Route("/api/auth/characters", api_auth_characters),
         Route("/api/auth/import-character", api_auth_import_character, methods=["POST"]),
+        Route("/api/farming", api_farming_snapshot),
+        Route("/api/farming/refresh", api_farming_refresh, methods=["POST"]),
         Mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static"),
     ]
 )
@@ -277,6 +309,9 @@ def main() -> None:
     elif args.character:
         payload = fetch_character(character_name=args.character, realm="poe2")
         _engine.call("import_character_json", {"character_json": payload, "name": args.character})
+
+    # Start periodic live farming economy poller (15m poe.ninja + 60m Trade2)
+    _farming.start_background_loop()
 
     print(f"PoE2 PoB Studio Web UI running at http://{args.host}:{args.port}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

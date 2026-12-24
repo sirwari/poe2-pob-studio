@@ -22,4 +22,4 @@ poe2-pob-web = "poe2_pob_studio.web_server:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-poe2_pob_studio = ["static/*"]
+poe2_pob_studio = ["static/*", "data/*"]

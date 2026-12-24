@@ -14,6 +14,13 @@ const state = {
   activeSupportGroup: null,
   weaponSet: 1,
   selectedSlot: "Weapon 1",
+  farming: null,
+  selectedStratId: null,
+  farmSort: "div_hr",
+  farmMphOverrides: (() => {
+    try { return JSON.parse(localStorage.getItem("poe2_farm_mph") || "{}"); }
+    catch { return {}; }
+  })(),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -177,6 +184,7 @@ function renderState() {
   renderSkills(skills);
   renderItems(items);
   renderConfig(config);
+  if (state.farming) loadFarming(false);
 }
 
 /* ======================== SKILLS TAB ======================== */
@@ -472,8 +480,321 @@ function renderConfig(config) {
   $("cfgPowerCharges").checked = !!inp.usePowerCharges;
   $("cfgFrenzyCharges").checked = !!inp.useFrenzyCharges;
   $("cfgEnduranceCharges").checked = !!inp.useEnduranceCharges;
+  if ($("cfgParryActive")) $("cfgParryActive").checked = !!inp.parryActive;
   $("cfgKilledRecently").checked = !!inp.conditionKilledRecently;
   $("cfgCustomMods").value = config.custom_mods || "";
+}
+
+/* ======================== FARMING STRATS TAB ======================== */
+function fmtAge(ts) {
+  if (!ts) return "never";
+  const mins = Math.floor((Date.now() / 1000 - ts) / 60);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  return `${Math.floor(mins / 60)}h ${mins % 60}m ago`;
+}
+
+function fmtDiv(v, divToEx = 100) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  const n = Number(v);
+  if (Math.abs(n) >= 0.25 || n === 0) return `${n.toFixed(2)} div`;
+  return `${(n * divToEx).toFixed(1)} ex`;
+}
+
+function fmtTrend(pct) {
+  if (pct === null || pct === undefined || Number.isNaN(Number(pct))) return `<span class="trend-flat">—</span>`;
+  const n = Number(pct);
+  if (Math.abs(n) < 0.5) return `<span class="trend-flat">0.0%</span>`;
+  const cls = n > 0 ? "trend-up" : "trend-down";
+  const arrow = n > 0 ? "▲" : "▼";
+  return `<span class="${cls}">${arrow} ${Math.abs(n).toFixed(1)}%</span>`;
+}
+
+function stars(n, max = 5, ch = "★") {
+  const k = Math.max(0, Math.min(max, Number(n) || 0));
+  return ch.repeat(k) + "☆".repeat(max - k);
+}
+
+function getEffectiveStrat(s) {
+  const mph = Number(state.farmMphOverrides[s.id] ?? s.maps_per_hour ?? s.default_maps_per_hour ?? 12);
+  const divHr = s.net_profit_div * mph;
+  return { ...s, mph, div_per_hour: divHr };
+}
+
+let _farmPollTimer = null;
+async function loadFarming(showErrors = true) {
+  try {
+    state.farming = await api("/api/farming");
+    renderFarming();
+    const st = state.farming.status || {};
+    clearTimeout(_farmPollTimer);
+    if (st.ninja_refreshing || st.trade2_refreshing) {
+      _farmPollTimer = setTimeout(() => loadFarming(false), 2000);
+    }
+  } catch (e) {
+    if (showErrors) toast(`Farming data error: ${e.message}`, true);
+  }
+}
+
+async function triggerFarmingRefresh(includeTrade2 = false) {
+  try {
+    await api("/api/farming/refresh", {
+      method: "POST",
+      body: JSON.stringify({ include_trade2: includeTrade2, force: true }),
+    });
+    toast(includeTrade2 ? "Refreshing poe.ninja + polite Trade2 tablet checks..." : "Refreshing poe.ninja PoE2 economy...");
+    setTimeout(() => loadFarming(false), 400);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function renderFarming() {
+  const data = state.farming;
+  if (!data) return;
+  const st = data.status || {};
+  const rates = data.rates || { div_to_exalt: 100, div_to_chaos: 50 };
+  const bc = data.build_context || {};
+
+  // Toolbar status pills
+  const ninjaText = st.ninja_refreshing
+    ? "Refreshing..."
+    : `${st.ninja_count || 0} items • ${fmtAge(st.ninja_updated_at)} (auto ${st.ninja_ttl_min}m)`;
+  const t2Text = st.trade2_refreshing
+    ? (st.trade2_progress || "Checking Trade2...")
+    : st.trade2_error
+      ? `${st.trade2_count || 0} tablets • ${st.trade2_error.slice(0, 48)}`
+      : `${st.trade2_count || 0} tablets • ${fmtAge(st.trade2_updated_at)} (auto ${st.trade2_ttl_min}m)`;
+
+  $("farmMetaPills").innerHTML = `
+    <span class="farm-pill"><strong>${data.league}</strong> • Patch ${data.patch}</span>
+    <span class="farm-pill">1 Div = <strong>${fmtNum(rates.div_to_exalt, 0)} Ex</strong> / <strong>${fmtNum(rates.div_to_chaos, 0)} C</strong></span>
+    <span class="farm-pill ${st.ninja_count > 0 ? "pill-live" : "pill-warn"}">poe.ninja: <strong>${ninjaText}</strong></span>
+    <span class="farm-pill ${st.trade2_error ? "pill-warn" : (st.trade2_count > 0 ? "pill-live" : "")}">Trade2: <strong>${t2Text}</strong></span>
+    <span class="farm-pill">Build IIR: <strong>${bc.gear_iir || 0}%</strong> • Chaos Res: <strong>${bc.chaos_res ?? "?"}%</strong></span>
+  `;
+
+  // Top movers ticker
+  const movers = data.movers || [];
+  $("farmMovers").innerHTML = movers.length
+    ? `<span class="muted" style="font-weight:700">7d Movers:</span>` +
+      movers
+        .map(
+          (m) => `<span class="mover-chip">
+            ${m.icon ? `<img src="${m.icon}" alt="" />` : ""}
+            <strong>${m.name}</strong>
+            <span>${m.div.toFixed(2)}d</span>
+            ${fmtTrend(m.trend_7d)}
+          </span>`
+        )
+        .join("")
+    : `<span class="muted">Waiting for live poe.ninja market snapshot...</span>`;
+
+  // Rank strategies
+  const strats = (data.strategies || []).map(getEffectiveStrat);
+  const sortBy = state.farmSort || "div_hr";
+  strats.sort((a, b) => {
+    if (sortBy === "build_fit") return ((b.build_fit?.score || 0) - (a.build_fit?.score || 0)) || (b.div_per_hour - a.div_per_hour);
+    if (sortBy === "net_map") return b.net_profit_div - a.net_profit_div;
+    if (sortBy === "trend") return (b.market_trend_7d || 0) - (a.market_trend_7d || 0);
+    if (sortBy === "roi") return (b.roi_pct || 0) - (a.roi_pct || 0);
+    return b.div_per_hour - a.div_per_hour;
+  });
+
+  if (!state.selectedStratId || !strats.some((x) => x.id === state.selectedStratId)) {
+    state.selectedStratId = strats[0]?.id || null;
+  }
+
+  const listEl = $("farmList");
+  listEl.innerHTML = strats
+    .map((s, i) => {
+      const fit = s.build_fit || { grade: "—", score: 0 };
+      const sel = s.id === state.selectedStratId ? "selected" : "";
+      const netCls = s.net_profit_div >= 0 ? "delta-pos" : "delta-neg";
+      return `<div class="farm-card ${sel}" data-stratid="${s.id}">
+        <div class="fc-top">
+          <div>
+            <div><span class="fc-rank">#${i + 1}</span><span class="fc-name">${s.name}</span></div>
+            <div class="fc-sub">
+              <span>${s.source}</span>
+              <span>•</span>
+              <span>${s.category}</span>
+              <span>•</span>
+              <span>Diff ${stars(s.difficulty)}</span>
+              <span>•</span>
+              <span>Inv ${stars(s.investment, 5, "✦")}</span>
+            </div>
+          </div>
+          <div class="fc-divhr">
+            <div class="fc-divhr-val">${s.div_per_hour.toFixed(1)} div/hr</div>
+            <div class="fc-divhr-sub">@ ${s.mph} maps/hr</div>
+          </div>
+        </div>
+        <div class="fc-metrics">
+          <div>
+            <div class="fc-m-lbl">Net / Map</div>
+            <div class="fc-m-val ${netCls}">${s.net_profit_div >= 0 ? "+" : ""}${fmtDiv(s.net_profit_div, rates.div_to_exalt)}</div>
+          </div>
+          <div>
+            <div class="fc-m-lbl">Cost / Map</div>
+            <div class="fc-m-val">${fmtDiv(s.input_cost_div, rates.div_to_exalt)}</div>
+          </div>
+          <div>
+            <div class="fc-m-lbl">7d Basket</div>
+            <div class="fc-m-val">${fmtTrend(s.market_trend_7d)}</div>
+          </div>
+          <div>
+            <div class="fc-m-lbl">Build Fit</div>
+            <div class="fc-m-val"><span class="grade-badge grade-${fit.grade}">${fit.grade} ${fit.score ?? ""}</span></div>
+          </div>
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  listEl.querySelectorAll("[data-stratid]").forEach((card) => {
+    card.onclick = () => {
+      state.selectedStratId = card.dataset.stratid;
+      renderFarming();
+    };
+  });
+
+  const active = strats.find((x) => x.id === state.selectedStratId);
+  if (active) renderStratDetail(active, rates);
+}
+
+function renderStratDetail(s, rates) {
+  const fit = s.build_fit || { grade: "—", score: 0, notes: [] };
+  const setup = s.setup || {};
+  const rowHtml = (r) => {
+    const srcCls = r.source.includes("Trade2 Live") ? "live-t2" : r.source === "poe.ninja" ? "live-nj" : "";
+    const nameHtml = r.trade_url
+      ? `<a href="${r.trade_url}" target="_blank" rel="noopener" style="color:#9fc4ff;text-decoration:none">${r.name} ↗</a>`
+      : `<span>${r.name}</span>`;
+    return `<tr>
+      <td>
+        <div class="farm-item-cell">
+          ${r.icon ? `<img src="${r.icon}" alt="" />` : ""}
+          <div>
+            <div>${nameHtml} <span class="src-tag ${srcCls}">${r.source}</span></div>
+            ${r.note ? `<div class="muted" style="font-size:10px">${r.note}</div>` : ""}
+          </div>
+        </div>
+      </td>
+      <td class="num">${r.qty_per_map}</td>
+      <td class="num">${fmtDiv(r.unit_div, rates.div_to_exalt)}</td>
+      <td class="num">${fmtTrend(r.trend_7d)}</td>
+      <td class="num"><strong>${fmtDiv(r.per_map_div, rates.div_to_exalt)}</strong></td>
+    </tr>`;
+  };
+
+  $("farmDetail").innerHTML = `
+    <div class="fd-head">
+      <div>
+        <h3 class="fd-title">${s.name}</h3>
+        <div class="small muted">${s.source} • ${s.category} • Difficulty ${stars(s.difficulty)} • Investment ${stars(s.investment, 5, "✦")}</div>
+        <p class="fd-summary">${s.summary}</p>
+      </div>
+      <div class="form-actions">
+        ${s.guide_url ? `<a class="btn btn-sm btn-gold" href="${s.guide_url}" target="_blank" rel="noopener" style="text-decoration:none">Maxroll Guide ↗</a>` : ""}
+      </div>
+    </div>
+
+    <div class="fd-kpi-row">
+      <div class="fd-kpi">
+        <div class="k-lbl">Est. Profit / Hr</div>
+        <div class="k-val" style="color:var(--gold)">${s.div_per_hour.toFixed(2)} div</div>
+      </div>
+      <div class="fd-kpi">
+        <div class="k-lbl">Net / Map</div>
+        <div class="k-val ${s.net_profit_div >= 0 ? "delta-pos" : "delta-neg"}">${s.net_profit_div >= 0 ? "+" : ""}${fmtDiv(s.net_profit_div, rates.div_to_exalt)}</div>
+      </div>
+      <div class="fd-kpi">
+        <div class="k-lbl">ROI / 7d Trend</div>
+        <div class="k-val">${fmtNum(s.roi_pct, 0)}% • ${fmtTrend(s.market_trend_7d)}</div>
+      </div>
+      <div class="fd-kpi">
+        <div class="k-lbl">Build Fit</div>
+        <div class="k-val"><span class="grade-badge grade-${fit.grade}">${fit.grade} (${fit.score ?? "—"}/100)</span></div>
+      </div>
+    </div>
+
+    <div class="fd-pace">
+      <span><strong>Your Pace:</strong></span>
+      <input type="range" id="stratMphSlider" min="4" max="30" step="1" value="${s.mph}" />
+      <strong style="min-width:74px;color:var(--gold)" id="stratMphVal">${s.mph} maps/hr</strong>
+      <button class="btn btn-sm" id="btnResetMph">Reset (${s.default_maps_per_hour})</button>
+    </div>
+
+    <div class="fd-section">
+      <div class="section-title" style="margin:0">PoB Build-Fit Analysis</div>
+      <div class="fit-list">
+        ${(fit.notes || []).map((n) => `<span class="fit-chip tone-${n.tone || "ok"}">${n.text || n}</span>`).join("")}
+      </div>
+    </div>
+
+    ${
+      (s.regexes || []).length
+        ? `<div class="fd-section">
+            <div class="section-title" style="margin:0">Stash Regexes</div>
+            ${s.regexes
+              .map(
+                (rx, idx) => `<div class="farm-regex-row">
+                  <strong style="font-size:11px;color:var(--gold);white-space:nowrap">${rx.label}</strong>
+                  <code class="farm-regex-code">${rx.pattern.replace(/</g, "&lt;")}</code>
+                  <button class="btn btn-sm btn-gold" data-copyrx="${idx}">Copy</button>
+                </div>`
+              )
+              .join("")}
+          </div>`
+        : ""
+    }
+
+    <div class="fd-section">
+      <div class="section-title" style="margin:0">Live Input Costs (${fmtDiv(s.input_cost_div, rates.div_to_exalt)} / map)</div>
+      <table class="farm-table">
+        <thead><tr><th>Item</th><th class="num">Qty/Map</th><th class="num">Unit</th><th class="num">7d</th><th class="num">Cost/Map</th></tr></thead>
+        <tbody>${(s.inputs || []).map(rowHtml).join("")}</tbody>
+      </table>
+    </div>
+
+    <div class="fd-section">
+      <div class="section-title" style="margin:0">Live Expected Output Basket (${fmtDiv(s.gross_output_div, rates.div_to_exalt)} / map)</div>
+      <table class="farm-table">
+        <thead><tr><th>Item</th><th class="num">Est/Map</th><th class="num">Unit</th><th class="num">7d</th><th class="num">Val/Map</th></tr></thead>
+        <tbody>${(s.outputs || []).map(rowHtml).join("")}</tbody>
+      </table>
+    </div>
+
+    <div class="fd-section">
+      <div class="section-title" style="margin:0">Atlas &amp; Setup Notes</div>
+      <div class="setup-box">
+        ${setup.waystone ? `<div><strong>Waystones:</strong> ${setup.waystone}</div>` : ""}
+        ${setup.tablets ? `<div style="margin-top:4px"><strong>Tablets:</strong> ${setup.tablets}</div>` : ""}
+        ${(setup.tips || []).length ? `<ul>${setup.tips.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}
+      </div>
+    </div>
+  `;
+
+  $("stratMphSlider").oninput = (e) => {
+    const val = Number(e.target.value);
+    state.farmMphOverrides[s.id] = val;
+    try { localStorage.setItem("poe2_farm_mph", JSON.stringify(state.farmMphOverrides)); } catch {}
+    renderFarming();
+  };
+  $("btnResetMph").onclick = () => {
+    delete state.farmMphOverrides[s.id];
+    try { localStorage.setItem("poe2_farm_mph", JSON.stringify(state.farmMphOverrides)); } catch {}
+    renderFarming();
+  };
+  $("farmDetail").querySelectorAll("[data-copyrx]").forEach((btn) => {
+    btn.onclick = async () => {
+      const rx = s.regexes[Number(btn.dataset.copyrx)];
+      if (!rx) return;
+      await navigator.clipboard.writeText(rx.pattern);
+      toast(`Copied ${rx.label}!`);
+    };
+  });
 }
 
 /* ======================== PASSIVE TREE CANVAS ======================== */
@@ -843,8 +1164,16 @@ document.addEventListener("DOMContentLoaded", () => {
       t.classList.add("active");
       $("tab-" + t.dataset.tab).classList.add("active");
       if (t.dataset.tab === "tree") drawTree();
+      if (t.dataset.tab === "farming") loadFarming(true);
     };
   });
+
+  $("farmSortSelect").onchange = (e) => {
+    state.farmSort = e.target.value;
+    renderFarming();
+  };
+  $("btnRefreshNinja").onclick = () => triggerFarmingRefresh(false);
+  $("btnRefreshTrade2").onclick = () => triggerFarmingRefresh(true);
 
   // Modal close buttons
   document.querySelectorAll("[data-close]").forEach((btn) => {
@@ -986,6 +1315,7 @@ document.addEventListener("DOMContentLoaded", () => {
             usePowerCharges: $("cfgPowerCharges").checked,
             useFrenzyCharges: $("cfgFrenzyCharges").checked,
             useEnduranceCharges: $("cfgEnduranceCharges").checked,
+            parryActive: $("cfgParryActive") ? $("cfgParryActive").checked : false,
             conditionKilledRecently: $("cfgKilledRecently").checked,
           },
           custom_mods: $("cfgCustomMods").value,

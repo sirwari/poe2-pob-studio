@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "league_default": "Conquerors of Wraeclast",
+  "patch": "1.0.1",
+  "source_note": "Curated from Maxroll PoE2 Conquerors of Wraeclast (1.0/1.0.1) currency guides; all inputs, outputs, and tablet floors priced dynamically from live poe.ninja PoE2 Exchange + cached GGG Trade2.",
+  "trade2_tablet_queries": {
+    "Irradiated Tablet": {
+      "label": "Irradiated Tablet (base)",
+      "type": "Irradiated Tablet",
+      "rarity": "nonunique",
+      "min_uses": 3,
+      "fallback_div": 0.04
+    },
+    "Overseer Tablet": {
+      "label": "Overseer Tablet (boss)",
+      "type": "Overseer Tablet",
+      "rarity": "nonunique",
+      "min_uses": 3,
+      "fallback_div": 0.08
+    },
+    "Ritual Tablet": {
+      "label": "Ritual Tablet (rolled)",
+      "type": "Ritual Tablet",
+      "rarity": "nonunique",
+      "min_uses": 3,
+      "fallback_div": 0.15
+    },
+    "Breach Tablet": {
+      "label": "Breach Tablet (rolled)",
+      "type": "Breach Tablet",
+      "rarity": "nonunique",
+      "min_uses": 3,
+      "fallback_div": 0.18
+    },
+    "Delirium Tablet": {
+      "label": "Delirium Tablet (rolled)",
+      "type": "Delirium Tablet",
+      "rarity": "nonunique",
+      "min_uses": 3,
+      "fallback_div": 0.12
+    },
+    "Expedition Tablet": {
+      "label": "Expedition Tablet (rolled)",
+      "type": "Expedition Tablet",
+      "rarity": "nonunique",
+      "min_uses": 3,
+      "fallback_div": 0.06
+    },
+    "Temple Tablet": {
+      "label": "Temple Tablet (rolled)",
+      "type": "Temple Tablet",
+      "rarity": "nonunique",
+      "min_uses": 3,
+      "fallback_div": 0.25
+    },
+    "Wraeclast Besieged": {
+      "label": "Wraeclast Besieged (Unique Breach Tablet)",
+      "type": "Breach Tablet",
+      "name": "Wraeclast Besieged",
+      "fallback_div": 1.2
+    }
+  },
+  "strategies": [
+    {
+      "id": "citadel-halls-rush",
+      "name": "Citadel & Matriarch/Patriarch Halls Rush",
+      "source": "Maxroll 1.0",
+      "category": "Boss & Fragments",
+      "guide_url": "https://maxroll.gg/poe2/currency/citadel-farming-strategy",
+      "summary": "Fast T15 map rushing and Atlas pathing to locate Citadels and Matriarch/Patriarch Halls. Farms guaranteed Crisis Fragments, Origin Cores/Sparks, and Arbiter Keys with zero Item Rarity requirement.",
+      "default_maps_per_hour": 14,
+      "difficulty": 3,
+      "investment": 1,
+      "requirements": {
+        "min_dps": 500000,
+        "min_ehp": 35000,
+        "min_chaos_res": 15,
+        "recommended_iir": 0,
+        "prefers_boss_dps": true,
+        "prefers_ms": true
+      },
+      "setup": {
+        "waystone": "T15 Waystones with high Waystone Drop Chance (kill map boss fast, ignore low-density corners).",
+        "tablets": "1x Overseer Tablet + Irradiated Tablets on pathing towers for extra boss loot & fast completion.",
+        "tips": [
+          "Crisis Fragments (Ancient/Faded/Weathered) and Origin Cores sell instantly on the Currency Exchange.",
+          "Zero Item Rarity % required — pure boss DPS and movement speed scaling.",
+          "Ideal for high burst melee bossers like Eviscerate."
+        ]
+      },
+      "regexes": [],
+      "inputs": [
+        { "name": "Overseer Tablet", "source": "trade2", "qty_per_map": 0.1, "note": "1x Overseer Tablet (10 uses)" },
+        { "name": "Irradiated Tablet", "source": "trade2", "qty_per_map": 0.2, "note": "2x Irradiated Tablets (10 uses)" }
+      ],
+      "outputs": [
+        { "name": "Faded Crisis Fragment", "source": "ninja", "qty_per_map": 0.055, "note": "~1 per 18 maps" },
+        { "name": "Ancient Crisis Fragment", "source": "ninja", "qty_per_map": 0.055, "note": "~1 per 18 maps" },
+        { "name": "Weathered Crisis Fragment", "source": "ninja", "qty_per_map": 0.055, "note": "~1 per 18 maps" },
+        { "name": "Origin Core", "source": "ninja", "qty_per_map": 0.08, "note": "Halls completion" },
+        { "name": "Origin Spark", "source": "ninja", "qty_per_map": 0.14, "note": "Hall boss drops" },
+        { "name": "The Arbiter's Reliquary Key", "source": "ninja", "qty_per_map": 0.004, "note": "Rare jackpot drop" },
+        { "name": "Divine Orb", "source": "ninja", "qty_per_map": 0.05, "note": "Raw currency baseline" }
+      ]
+    },
+    {
+      "id": "castle-sevira-rush",
+      "name": "Conqueror Castles & Sevira Boss Rush",
+      "source": "Maxroll 1.0 (1.0.1 Buffed)",
+      "category": "Conquerors League",
+      "guide_url": "https://maxroll.gg/poe2/currency/conqueror-castles-farming-strategy",
+      "summary": "Gather supplies across T15+ maps, siege Conqueror Castles, beckon Warlords, and cycle Sevira, Sovereign of Silas (buffed in 1.0.1 to drop full Pinnacle loot) for Signets, Forgemarks, and Bloodvials.",
+      "default_maps_per_hour": 12,
+      "difficulty": 4,
+      "investment": 2,
+      "requirements": {
+        "min_dps": 800000,
+        "min_ehp": 45000,
+        "min_chaos_res": 25,
+        "recommended_iir": 80,
+        "prefers_boss_dps": true,
+        "prefers_ms": false
+      },
+      "setup": {
+        "waystone": "T15+ rare Waystones (Warlords require T15+ in 1.0.1).",
+        "tablets": "Irradiated + Overseer Tablets for pack density and quick supply/warlord cycles.",
+        "tips": [
+          "1.0.1 buffed Sevira to full Pinnacle Boss loot quantity/quality (+50% Life, watch for Corrupted Blood!).",
+          "Eternal Gold, Sovereign Iron, Undying Hide, and Auric Gold are liquid endgame crafting staples.",
+          "Maxroll recommends ~80–100% IIR on gear when possible, though Signets and Forgemarks still carry steady profit."
+        ]
+      },
+      "regexes": [],
+      "inputs": [
+        { "name": "Irradiated Tablet", "source": "trade2", "qty_per_map": 0.2, "note": "2x Irradiated Tablets (10 uses)" },
+        { "name": "Overseer Tablet", "source": "trade2", "qty_per_map": 0.1, "note": "1x Overseer Tablet (10 uses)" }
+      ],
+      "outputs": [
+        { "name": "Sevira's Second Signet", "source": "ninja", "qty_per_map": 0.045, "note": "Castle Warlords" },
+        { "name": "Sevira's Third Signet", "source": "ninja", "qty_per_map": 0.045, "note": "Castle Warlords" },
+        { "name": "Sevira's First Signet", "source": "ninja", "qty_per_map": 0.045, "note": "Castle Warlords" },
+        { "name": "Sovereign Iron", "source": "ninja", "qty_per_map": 0.025, "note": "High-tier Forgemark" },
+        { "name": "Eternal Gold", "source": "ninja", "qty_per_map": 0.02, "note": "Perfect jewellery Forgemark" },
+        { "name": "Auric Gold", "source": "ninja", "qty_per_map": 0.075, "note": "Greater jewellery Forgemark" },
+        { "name": "Bloodvial of Eldra", "source": "ninja", "qty_per_map": 0.08, "note": "1.0.1 Shield/Focus pool" },
+        { "name": "Bloodvial of Sevira", "source": "ninja", "qty_per_map": 0.09, "note": "Sevira / Sanguar drop" },
+        { "name": "Divine Orb", "source": "ninja", "qty_per_map": 0.06, "note": "Raw drops & chase share" }
+      ]
+    },
+    {
+      "id": "tablet-farming",
+      "name": "Irradiated Tablet Farming & Crafting",
+      "source": "Maxroll 1.0",
+      "category": "Tablets & Crafting",
+      "guide_url": "https://maxroll.gg/poe2/currency/tablet-farming-strategy",
+      "summary": "Budget-friendly strategy using Irradiated Tablets to spawn multiple league mechanics with increased tablet drop rates, then regex-filtering and crafting high-value Temple, Ritual, and Breach Tablets.",
+      "default_maps_per_hour": 14,
+      "difficulty": 2,
+      "investment": 1,
+      "requirements": {
+        "min_dps": 300000,
+        "min_ehp": 30000,
+        "min_chaos_res": 10,
+        "recommended_iir": 0,
+        "prefers_boss_dps": false,
+        "prefers_ms": true
+      },
+      "setup": {
+        "waystone": "T15 rare Waystones; prioritize fast full clears and extra league mechanics.",
+        "tablets": "3x Irradiated Tablets rolled with '% increased Tablets found in Area' + extra mechanics.",
+        "tips": [
+          "Dump all dropped tablets into a quad tab and use the Jackpot / Good Mods regexes below to spot multi-div rolls.",
+          "Very low entry cost — almost impossible to lose currency per map.",
+          "Great solo farm when you want consistent sales without high-variance jackpots."
+        ]
+      },
+      "regexes": [
+        { "label": "Jackpot Tablet Regex", "pattern": "\"wne|o g|tac|ant$|mes|wh\"" },
+        { "label": "Good Mods Tablet Regex", "pattern": "\"wne|a v|ap t|h m|on m|eb|ts f|t,|rri|nco|fra|har|lled|four|iced|^rer|l fa|ier$|^ve\"" }
+      ],
+      "inputs": [
+        { "name": "Irradiated Tablet", "source": "trade2", "qty_per_map": 0.3, "note": "3x Irradiated Tablets (10 uses)" }
+      ],
+      "outputs": [
+        { "name": "Temple Tablet", "source": "trade2", "qty_per_map": 0.35, "note": "High-demand boss-rush tablets" },
+        { "name": "Breach Tablet", "source": "trade2", "qty_per_map": 0.45, "note": "Core juicing supply" },
+        { "name": "Ritual Tablet", "source": "trade2", "qty_per_map": 0.35, "note": "Omen farmer demand" },
+        { "name": "Delirium Tablet", "source": "trade2", "qty_per_map": 0.25, "note": "High-value Delirium tablets" },
+        { "name": "Overseer Tablet", "source": "trade2", "qty_per_map": 0.4, "note": "Boss-rush supply" },
+        { "name": "Origin Spark", "source": "ninja", "qty_per_map": 0.06, "note": "Side loot" },
+        { "name": "Divine Orb", "source": "ninja", "qty_per_map": 0.12, "note": "Raw currency + Jackpot regex tablet sales" }
+      ]
+    },
+    {
+      "id": "ritual-omen-jackpot",
+      "name": "Ritual Altars & Omen Jackpot",
+      "source": "Maxroll 1.0",
+      "category": "Ritual & Omens",
+      "guide_url": "https://maxroll.gg/poe2/currency/ritual-farming-guide",
+      "summary": "Stack Ritual Tablets with extra Rerolls and reduced Deferral cost to hunt mega-ticket Omens (Chaotic Monsters/Rarity/Quantity, Omen of Light, Annulment/Erasure, Whittling) and Audience with the King.",
+      "default_maps_per_hour": 11,
+      "difficulty": 4,
+      "investment": 3,
+      "requirements": {
+        "min_dps": 600000,
+        "min_ehp": 48000,
+        "min_chaos_res": 40,
+        "recommended_iir": 0,
+        "prefers_boss_dps": false,
+        "prefers_ms": false
+      },
+      "setup": {
+        "waystone": "T15 high-pack-size Waystones (more monsters in circle = more Tribute for rerolls).",
+        "tablets": "3x Ritual Tablets with +1 Reroll / reduced Tribute cost / increased Omen chance.",
+        "tips": [
+          "High variance — steady income comes from Whittling, Annulment/Erasure Omens & Audience with the King, with 13–30 div spikes from Omen of Light / Chaotic Omens.",
+          "Zero Item Rarity required; Ritual favour windows ignore player IIR.",
+          "Tight ritual circles punish low Chaos Res — aim for 40%+ Chaos Res before pushing heavily."
+        ]
+      },
+      "regexes": [],
+      "inputs": [
+        { "name": "Ritual Tablet", "source": "trade2", "qty_per_map": 0.3, "note": "3x Ritual Tablets (10 uses each)" }
+      ],
+      "outputs": [
+        { "name": "Omen of Chaotic Monsters", "source": "ninja", "qty_per_map": 0.004, "note": "~1 per 250 maps" },
+        { "name": "Omen of Chaotic Rarity", "source": "ninja", "qty_per_map": 0.004, "note": "~1 per 250 maps" },
+        { "name": "Omen of Light", "source": "ninja", "qty_per_map": 0.008, "note": "~1 per 125 maps" },
+        { "name": "Omen of Sinistral Annulment", "source": "ninja", "qty_per_map": 0.015, "note": "High-value crafting omen" },
+        { "name": "Omen of Dextral Annulment", "source": "ninja", "qty_per_map": 0.018, "note": "High-value crafting omen" },
+        { "name": "Omen of Whittling", "source": "ninja", "qty_per_map": 0.03, "note": "Bread-and-butter omen" },
+        { "name": "An Audience with the King", "source": "ninja", "qty_per_map": 0.14, "note": "Steady fragment drop" },
+        { "name": "Head of the King", "source": "ninja", "qty_per_map": 0.04, "note": "Boss reward" }
+      ]
+    },
+    {
+      "id": "breach-deli-juiced",
+      "name": "Juiced Breach + Delirium Rares",
+      "source": "Maxroll 1.0",
+      "category": "Juiced Mapping",
+      "guide_url": "https://maxroll.gg/poe2/currency/breach-farming-strategy",
+      "summary": "High-investment mapping pairing Breach Tablets + Wraeclast Besieged with Delirium fog to flood maps with Rare monsters for Breachstones, Refined Catalysts, Liquid Emotions, Gold, and raw Divine drops.",
+      "default_maps_per_hour": 9,
+      "difficulty": 5,
+      "investment": 5,
+      "requirements": {
+        "min_dps": 900000,
+        "min_ehp": 55000,
+        "min_chaos_res": 50,
+        "recommended_iir": 100,
+        "prefers_boss_dps": false,
+        "prefers_ms": true
+      },
+      "setup": {
+        "waystone": "6-mod T15 Waystones distilled with Liquid Emotions (Paranoia/Ire/Guilt).",
+        "tablets": "2x Breach Tablets (+rare monsters / density) + Wraeclast Besieged + Delirium Tablet.",
+        "tips": [
+          "Highest ceiling for raw currency + Gold/hr, but scales heavily with 100%+ Item Rarity on gear.",
+          "Requires strong Chaos Res (50%+) and recovery to survive overlapping Breach + Delirium rare packs.",
+          "Convert Breach Splinters and Catalysts in bulk via the Currency Exchange."
+        ]
+      },
+      "regexes": [],
+      "inputs": [
+        { "name": "Breach Tablet", "source": "trade2", "qty_per_map": 0.2, "note": "2x Breach Tablets (10 uses)" },
+        { "name": "Wraeclast Besieged", "source": "trade2", "qty_per_map": 0.1, "note": "1x Unique Breach Tablet" },
+        { "name": "Delirium Tablet", "source": "trade2", "qty_per_map": 0.1, "note": "1x Delirium Tablet (10 uses)" }
+      ],
+      "outputs": [
+        { "name": "Breachstone", "source": "ninja", "qty_per_map": 0.22, "note": "Splinter completion rate" },
+        { "name": "Refined Necrotic Catalyst", "source": "ninja", "qty_per_map": 0.14, "note": "High-demand catalyst" },
+        { "name": "Reaver Catalyst", "source": "ninja", "qty_per_map": 0.35, "note": "Attack catalyst" },
+        { "name": "Concentrated Liquid Isolation", "source": "ninja", "qty_per_map": 0.015, "note": "Rare top-tier emotion" },
+        { "name": "Concentrated Liquid Suffering", "source": "ninja", "qty_per_map": 0.045, "note": "High-tier emotion" },
+        { "name": "Concentrated Liquid Fear", "source": "ninja", "qty_per_map": 0.12, "note": "Steady emotion" },
+        { "name": "Divine Orb", "source": "ninja", "qty_per_map": 0.25, "note": "Raw currency + t0/gear drops" }
+      ]
+    },
+    {
+      "id": "delirium-simulacrum",
+      "name": "Delirium Emotions & Simulacrum Farm",
+      "source": "Maxroll 1.0",
+      "category": "Delirium",
+      "guide_url": "https://maxroll.gg/poe2/currency/delirium-farming-strategy",
+      "summary": "Focused Delirium mirror & splinter farming to print Simulacrums (9+ div!) and Concentrated Liquid Emotions (Isolation, Suffering, Ferocity, Fear) with consistent Currency Exchange liquidity.",
+      "default_maps_per_hour": 11,
+      "difficulty": 4,
+      "investment": 2,
+      "requirements": {
+        "min_dps": 650000,
+        "min_ehp": 48000,
+        "min_chaos_res": 35,
+        "recommended_iir": 0,
+        "prefers_boss_dps": false,
+        "prefers_ms": true
+      },
+      "setup": {
+        "waystone": "T15 linear/open layout Waystones with high pack size.",
+        "tablets": "3x Delirium Tablets with increased Simulacrum Splinters & Liquid Emotion drop chance.",
+        "tips": [
+          "Simulacrum prices are massive (~9 div) — splinter scaling is super consistent profit.",
+          "Emotion rewards and Simulacrum splinters do not require player Item Rarity %.",
+          "Watch out for Delirium on-death explosions in tight corridors."
+        ]
+      },
+      "regexes": [],
+      "inputs": [
+        { "name": "Delirium Tablet", "source": "trade2", "qty_per_map": 0.3, "note": "3x Delirium Tablets (10 uses each)" }
+      ],
+      "outputs": [
+        { "name": "Simulacrum", "source": "ninja", "qty_per_map": 0.045, "note": "~1 full Simulacrum per 22 maps" },
+        { "name": "Concentrated Liquid Isolation", "source": "ninja", "qty_per_map": 0.012, "note": "Chase anoint emotion" },
+        { "name": "Concentrated Liquid Suffering", "source": "ninja", "qty_per_map": 0.04, "note": "High-tier emotion" },
+        { "name": "Potent Liquid Ferocity", "source": "ninja", "qty_per_map": 0.035, "note": "High-demand emotion" },
+        { "name": "Concentrated Liquid Fear", "source": "ninja", "qty_per_map": 0.14, "note": "Used in Fervour/Bestial Rage" },
+        { "name": "Liquid Despair", "source": "ninja", "qty_per_map": 0.25, "note": "Steady mid-tier drops" }
+      ]
+    },
+    {
+      "id": "sanguar-essences",
+      "name": "Sanguar Essences & Crimson Wildwood",
+      "source": "1.0.1 Buffed Meta",
+      "category": "Essences & Sanguar",
+      "guide_url": "https://maxroll.gg/poe2/currency/essence-farming-strategy",
+      "summary": "Low-investment farm targeting the newly added 1.0.1 Sanguar Essences (Bloodbound Essence, Essence of the Sanguar), corrupted Essences (Horror/Battle/Hysteria), and Crimson Wildwood Forgemarks.",
+      "default_maps_per_hour": 14,
+      "difficulty": 3,
+      "investment": 1,
+      "requirements": {
+        "min_dps": 450000,
+        "min_ehp": 38000,
+        "min_chaos_res": 20,
+        "recommended_iir": 0,
+        "prefers_boss_dps": true,
+        "prefers_ms": true
+      },
+      "setup": {
+        "waystone": "Fast T15 Waystones (essence monsters scale with map mods — avoid lethal combo mods).",
+        "tablets": "Irradiated Tablets + Essence Atlas nodes + Vaal Orbs for corrupting high-tier Essences.",
+        "tips": [
+          "Patch 1.0.1 buffed Sanguar Essence rewards and introduced Bloodbound Essence (~4+ div) & Essence of the Sanguar (~1+ div).",
+          "Zero Item Rarity required — single-target burst DPS deletes essence rares instantly.",
+          "Very low entry cost and super consistent Div/hr."
+        ]
+      },
+      "regexes": [],
+      "inputs": [
+        { "name": "Irradiated Tablet", "source": "trade2", "qty_per_map": 0.2, "note": "2x Irradiated Tablets (10 uses)" }
+      ],
+      "outputs": [
+        { "name": "Bloodbound Essence", "source": "ninja", "qty_per_map": 0.045, "note": "New 1.0.1 chase Sanguar essence" },
+        { "name": "Essence of the Sanguar", "source": "ninja", "qty_per_map": 0.14, "note": "New 1.0.1 Sanguar essence" },
+        { "name": "Essence of Horror", "source": "ninja", "qty_per_map": 0.08, "note": "Corrupted essence hit" },
+        { "name": "Essence of Battle", "source": "ninja", "qty_per_map": 0.07, "note": "Attack crafting essence" },
+        { "name": "Essence of Hysteria", "source": "ninja", "qty_per_map": 0.06, "note": "Corrupted essence hit" },
+        { "name": "Auric Gold", "source": "ninja", "qty_per_map": 0.04, "note": "Wildwood / Sanguar drops" },
+        { "name": "Divine Orb", "source": "ninja", "qty_per_map": 0.04, "note": "Raw currency baseline" }
+      ]
+    },
+    {
+      "id": "expedition-flux",
+      "name": "Expedition Logbooks, Flux & Olroth",
+      "source": "Maxroll 1.0",
+      "category": "Expedition",
+      "guide_url": "https://maxroll.gg/poe2/currency/expedition-farming-strategy",
+      "summary": "Farm Expedition Tablets and Logbooks for Perfect Flux (~25 div jackpot!), Olroth's Reliquary Keys, Sagas, and Verisium Alloys.",
+      "default_maps_per_hour": 10,
+      "difficulty": 3,
+      "investment": 1,
+      "requirements": {
+        "min_dps": 400000,
+        "min_ehp": 40000,
+        "min_chaos_res": 20,
+        "recommended_iir": 0,
+        "prefers_boss_dps": true,
+        "prefers_ms": false
+      },
+      "setup": {
+        "waystone": "T15 Waystones or chain ilvl 79+ Expedition Logbooks directly.",
+        "tablets": "Expedition Tablets with increased Logbooks & Runic Monsters.",
+        "tips": [
+          "Watch out for 'Immune to Physical Damage' or 'Cannot Leech' remnants on melee builds!",
+          "Zero Item Rarity required — chest & remnant scaling drives loot.",
+          "Perfect Flux (~25 div) provides huge upside alongside steady Logbook/Alloy sales."
+        ]
+      },
+      "regexes": [],
+      "inputs": [
+        { "name": "Expedition Tablet", "source": "trade2", "qty_per_map": 0.2, "note": "2x Expedition Tablets (10 uses)" },
+        { "name": "Expedition Logbook", "source": "ninja", "qty_per_map": 0.25, "note": "Optional logbook chain share" }
+      ],
+      "outputs": [
+        { "name": "Perfect Flux", "source": "ninja", "qty_per_map": 0.012, "note": "Mega jackpot (~1 per 80 runs)" },
+        { "name": "Olroth's Reliquary Key", "source": "ninja", "qty_per_map": 0.035, "note": "Olroth boss drop" },
+        { "name": "Uhtred's Saga", "source": "ninja", "qty_per_map": 0.08, "note": "Expedition drop" },
+        { "name": "Celestial Alloy", "source": "ninja", "qty_per_map": 0.14, "note": "Verisium crafting alloy" },
+        { "name": "Void Flux", "source": "ninja", "qty_per_map": 0.22, "note": "Steady flux drops" },
+        { "name": "Expedition Logbook", "source": "ninja", "qty_per_map": 0.35, "note": "Logbook sustain + surplus" }
+      ]
+    }
+  ]
+}

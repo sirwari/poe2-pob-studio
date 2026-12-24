@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PoE2 PoB Studio</title>
-  <link rel="stylesheet" href="/static/style.css?v=3" />
+  <link rel="stylesheet" href="/static/style.css?v=5" />
 </head>
 <body>
   <header class="topbar">
@@ -73,6 +73,7 @@
         <button class="tab" data-tab="skills">Skills &amp; Supports</button>
         <button class="tab" data-tab="items">Equipment &amp; Compare</button>
         <button class="tab" data-tab="config">Configuration</button>
+        <button class="tab" data-tab="farming">Farming Strats</button>
       </nav>
 
       <!-- TAB 1: PASSIVE TREE -->
@@ -232,6 +233,7 @@
               <label class="cfg-check"><input type="checkbox" id="cfgPowerCharges" /> Use Power Charges</label>
               <label class="cfg-check"><input type="checkbox" id="cfgFrenzyCharges" /> Use Frenzy Charges</label>
               <label class="cfg-check"><input type="checkbox" id="cfgEnduranceCharges" /> Use Endurance Charges</label>
+              <label class="cfg-check"><input type="checkbox" id="cfgParryActive" /> Enemy has Parry Debuff</label>
               <label class="cfg-check"><input type="checkbox" id="cfgKilledRecently" /> Killed Recently</label>
             </div>
           </div>
@@ -243,6 +245,32 @@
             <div class="form-actions">
               <button class="btn btn-gold" id="btnApplyConfig">Apply &amp; Recalculate</button>
             </div>
+          </div>
+        </div>
+      </section>
+      <!-- TAB 5: FARMING STRATS -->
+      <section class="tab-panel" id="tab-farming">
+        <div class="farming-toolbar">
+          <div class="farm-meta-pills" id="farmMetaPills">
+            <span class="farm-pill">Loading live economy...</span>
+          </div>
+          <div class="farm-controls">
+            <select id="farmSortSelect" title="Sort strategies">
+              <option value="div_hr">Sort: Est. Div / Hour</option>
+              <option value="build_fit">Sort: Best Build-Fit</option>
+              <option value="net_map">Sort: Profit / Map</option>
+              <option value="trend">Sort: 7d Market Trend</option>
+              <option value="roi">Sort: ROI %</option>
+            </select>
+            <button class="btn btn-sm btn-gold" id="btnRefreshNinja">Refresh Economy</button>
+            <button class="btn btn-sm" id="btnRefreshTrade2">Check Trade2 Tablets</button>
+          </div>
+        </div>
+        <div class="farm-movers" id="farmMovers"></div>
+        <div class="farming-layout">
+          <div class="farm-list" id="farmList"></div>
+          <div class="farm-detail" id="farmDetail">
+            <div class="muted small">Select a farming strategy to inspect live input/output prices, Build-Fit checks, and regexes.</div>
           </div>
         </div>
       </section>
@@ -289,6 +317,6 @@
   </div>
 
   <div class="toast hidden" id="toast"></div>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>
