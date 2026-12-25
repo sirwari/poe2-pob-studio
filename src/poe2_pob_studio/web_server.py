@@ -18,10 +18,17 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from .build_ops import capture_build, compare, resolve
+from .config import is_frozen_bundle
 from .engine import PoBEngine, encode_pob_code
 from .farming import FarmingTracker
 from .history import History
 from .library import Library
+from .mcp_register import (
+    get_mcp_status,
+    load_runbook_markdown,
+    register_client,
+    unregister_client,
+)
 from .poe_auth import (
     clear_tokens,
     fetch_character,
@@ -272,6 +279,44 @@ def api_farming_refresh(studio, request, body):
     return JSONResponse(result, headers={"Access-Control-Allow-Origin": "*"})
 
 
+async def api_health(request: Request) -> JSONResponse:
+    studio = request.app.state.studio
+    return JSONResponse({
+        "ok": True,
+        "service": "poe2-pob-studio",
+        "frozen": is_frozen_bundle(),
+        "engine_warm": studio._engine is not None,
+    })
+
+
+@endpoint
+def api_mcp_status(studio, request, body):
+    return get_mcp_status()
+
+
+@endpoint
+def api_mcp_register(studio, request, body):
+    client_id = str(body.get("client") or "").strip()
+    if not client_id:
+        raise ValueError("Missing client id")
+    updated = register_client(client_id)
+    return {"ok": True, "updated": updated, "status": get_mcp_status()}
+
+
+@endpoint
+def api_mcp_unregister(studio, request, body):
+    client_id = str(body.get("client") or "").strip()
+    if not client_id:
+        raise ValueError("Missing client id")
+    removed = unregister_client(client_id)
+    return {"ok": True, "removed": removed, "status": get_mcp_status()}
+
+
+@endpoint
+def api_mcp_runbook(studio, request, body):
+    return {"markdown": load_runbook_markdown()}
+
+
 async def http_error(request, exc):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
@@ -307,6 +352,11 @@ def create_app(engine=None):
         Route("/api/auth/import-character", api_auth_import_character, methods=["POST"]),
         Route("/api/farming", api_farming_snapshot),
         Route("/api/farming/refresh", api_farming_refresh, methods=["POST"]),
+        Route("/api/health", api_health),
+        Route("/api/mcp/status", api_mcp_status),
+        Route("/api/mcp/register", api_mcp_register, methods=["POST"]),
+        Route("/api/mcp/unregister", api_mcp_unregister, methods=["POST"]),
+        Route("/api/mcp/runbook", api_mcp_runbook),
         Mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static"),
     ])
     application.state.studio = Studio(engine)
@@ -316,13 +366,13 @@ def create_app(engine=None):
 app = create_app()
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="PoE2 PoB Studio Local Web UI")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=int(os.environ.get("POB_WEB_PORT", "8787")))
     parser.add_argument("--load", help="Optional path to a PoB .xml build file to preload")
     parser.add_argument("--character", help="Optional PoE2 character name to import on startup (requires OAuth)")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     # Pre-warm engine and optionally load a build
     studio = app.state.studio

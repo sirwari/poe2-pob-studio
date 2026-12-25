@@ -2,10 +2,34 @@
 
 A portable, headless **Path of Building (Path of Exile 2)** toolkit with:
 
-- **Interactive Local Web UI** (`http://localhost:8787`) — zoomable/pannable HTML5 Canvas passive skill tree (real PoE2 `1_0` geometry with click-to-allocate & DPS/EHP node power heatmaps), PoB stats sidebar, equipment paper-doll viewer + live item comparator, skill groups + support gem optimizer, configuration panel, **live Farming Strats tracker** (`poe.ninja` + `Trade2` tablets + PoB Build-Fit), and one-click PoB share code import/export.
+- **Zero-Install Portable Desktop App (Electron)** — double-click `PoE2 PoB Studio.exe` (or `AppImage` / `.app`) and the app window pops straight open. Bundles Chromium, Python, compiled LuaJIT, and `PathOfBuilding-PoE2` so friends need **zero** dependencies or installation wizards.
+- **Interactive Local UI** (`http://localhost:8787` or native desktop window) — zoomable/pannable HTML5 Canvas passive skill tree (real PoE2 `1_0` geometry with click-to-allocate & DPS/EHP node power heatmaps), PoB stats sidebar, equipment paper-doll viewer + live item comparator, skill groups + support gem optimizer, configuration panel, **live Farming Strats tracker** (`poe.ninja` + `Trade2` tablets + PoB Build-Fit), and one-click PoB share code import/export.
+- **One-Click MCP AI Integration + 32-Tool Server (`pob-poe2`)** — click **AI / MCP** in the top bar (or run `poe2-pob-mcp-register --register all`) to connect Antigravity, Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, and OpenAI Codex to real PoB-PoE2 math and your shared Builds library. Full agent guide: [docs/MCP_AGENT_RUNBOOK.md](docs/MCP_AGENT_RUNBOOK.md).
 - **Native Scalpel Plugin (`poe2-farm-value`)** — brings the live Farming Strats tracker straight into Scalpel as a tab & in-game overlay using Scalpel's native live prices plus automatic localhost sync with PoE2 PoB Studio for Trade2 tablet medians and PoB Build-Fit grades.
-- **27-Tool MCP Server (`pob-poe2`)** — lets AI assistants (Antigravity, Claude Code, Cursor, etc.) run real PoB-PoE2 calculations instead of guessing.
 - **One-Time GGG OAuth2 Character Importer** — pulls your live PoE2 characters directly from `api.pathofexile.com` using PoB-PoE2's official PKCE OAuth flow (`localhost:49082–49084`), saving a refresh token locally (`~/.config/pob-poe2-mcp/auth.json`).
+
+## Portable One-Click Desktop App (For Friends — No Installation)
+
+If a friend received `PoE2-PoB-Studio-Portable-win64.zip`:
+1. Unzip anywhere (Desktop, Downloads, or USB drive).
+2. Double-click **`PoE2 PoB Studio.exe`**. The window opens immediately—no Python, Node.js, Git, or installer required.
+3. *(Optional)* Click **AI / MCP** in the top bar → **Connect All Detected AI Apps** to give Claude, Cursor, Antigravity, Windsurf, VS Code, or Codex full PoB-PoE2 calculation tools powered directly by the portable bundle.
+4. *(Optional USB mode)* Create an empty `portable-data` folder next to `PoE2 PoB Studio.exe` to store saved builds and OAuth tokens inside the portable folder instead of `~/.config/pob-poe2-mcp/`.
+
+### Building the Portable App from Source
+
+```powershell
+# Windows (freezes Python via PyInstaller, bundles LuaJIT + PoB-PoE2, packages Electron portable folder + .zip)
+.\build-portable.ps1
+# Optional single-file self-extracting .exe: .\build-portable.ps1 -SingleFileExe
+```
+
+```bash
+# Linux / macOS (produces portable AppImage / tar.gz / macOS zip in dist-portable/)
+./build-portable.sh
+```
+
+On Windows, you can also double-click **`Launch PoE2 PoB Studio.bat`** in the repo root at any time to open the app in one click.
 
 ## Quick Start (Windows)
 
@@ -133,20 +157,24 @@ Either click **Import from PoE2 (GGG OAuth)** in the Web UI, or run:
 
 Sign in on `pathofexile.com` and click **Authorize**. Your refresh token is stored with `0600` permissions in `~/.config/pob-poe2-mcp/auth.json` (never inside this repo).
 
-## Using with MCP Clients
+## Connecting AI Agents via MCP (`pob-poe2`)
 
-Add this to your MCP config (`~/.gemini/config/mcp_config.json` for Antigravity):
+See the full **[AI Agent MCP Runbook & 32-Tool Registry](docs/MCP_AGENT_RUNBOOK.md)** for tool schemas and optimization playbooks.
 
-```json
-{
-  "mcpServers": {
-    "pob-poe2": {
-      "command": "/path/to/poe2-pob-studio/.venv/bin/python",
-      "args": ["-m", "poe2_pob_studio.mcp_server"]
-    }
-  }
-}
-```
+- **In-App One-Click:** Open PoE2 PoB Studio → click **AI / MCP** in the top bar → click **Connect All Detected AI Apps** (or connect individual clients).
+- **CLI One-Liner & Health Doctor:**
+  ```powershell
+  # Windows
+  .\.venv\Scripts\python.exe -m poe2_pob_studio.mcp_register --doctor
+  .\.venv\Scripts\python.exe -m poe2_pob_studio.mcp_register --register all
+  ```
+  ```bash
+  # Linux / macOS
+  ./.venv/bin/python -m poe2_pob_studio.mcp_register --doctor
+  ./.venv/bin/python -m poe2_pob_studio.mcp_register --register all
+  ```
+
+Supported out of the box: **Google Antigravity**, **Claude Desktop**, **Claude Code CLI**, **Cursor**, **Windsurf**, **VS Code (GitHub Copilot)**, and **OpenAI Codex CLI**.
 
 ## Updating Path of Building-PoE2
 

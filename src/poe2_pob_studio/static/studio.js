@@ -508,7 +508,10 @@ const actions = [
   ["Copy share link", () => copyBuild(true)], ["Save build", saveBuild],
   ["Open build library", openLibrary], ["Undo", () => moveHistory("undo")],
   ["Redo", () => moveHistory("redo")], ["Toggle fullscreen tree", toggleTree],
-  ["Refresh farming", () => triggerFarmingRefresh(false)], ["Help · shortcuts", help],
+  ["Refresh farming", () => triggerFarmingRefresh(false)],
+  ["AI / MCP · Connect AI agents", openMcpModal],
+  ["AI / MCP · View AI Agent Runbook", viewMcpRunbook],
+  ["Help · shortcuts", help],
 ];
 
 let selectedCommand = 0;
@@ -586,6 +589,108 @@ async function openLibrary() {
   await refreshLibrary();
 }
 
+let mcpCache = null;
+
+function renderMcpStatus(status) {
+  mcpCache = status;
+  const banner = $("mcpStatusBanner");
+  banner.replaceChildren();
+  const doc = status.doctor || {};
+  const modeLabel = status.mode === "standalone" ? "Standalone Bundled Binary" : "Local Python Virtualenv (.venv)";
+  const badgeCls = doc.healthy ? "delta-pos" : "delta-neg";
+  const head = element("div", null, "toolbar");
+  head.append(
+    element("strong", doc.healthy ? "Engine Ready · 32 MCP Tools Active" : "Engine Setup Incomplete", badgeCls),
+    element("span", modeLabel, "muted small")
+  );
+  const cmdLine = element("div", status.command + " " + (status.args || []).join(" "), "muted small");
+  cmdLine.style.wordBreak = "break-all";
+  const desc = element(
+    "div",
+    "One-click connect registers pob-poe2 so AI assistants run real Path of Building (PoE2) math and share your saved Builds library.",
+    "small"
+  );
+  banner.append(head, cmdLine, desc);
+
+  const list = $("mcpClientsList");
+  list.replaceChildren();
+  for (const c of status.clients || []) {
+    const card = element("article", null, "stat-card stack" + (c.registered ? " selected" : ""));
+    const top = element("div", null, "toolbar");
+    const badgeText = c.registered ? "Connected" : (c.detected ? "Detected" : "Not detected");
+    const stateCls = c.registered ? "delta-pos small" : "muted small";
+    top.append(element("strong", c.name), element("span", badgeText, stateCls));
+    const cfgPath = element("div", c.config_path, "muted small");
+    cfgPath.style.wordBreak = "break-all";
+    const notes = element("div", c.notes || "", "muted small");
+    const row = element("div", null, "toolbar");
+    row.append(
+      button(
+        c.registered ? "Update Config" : "Connect",
+        async () => {
+          const res = await send("mcp/register", { client: c.id });
+          renderMcpStatus(res.status);
+          toast("Connected " + c.name + " to pob-poe2");
+        },
+        c.registered ? "btn btn-sm" : "btn btn-sm btn-gold"
+      ),
+      button("Copy Snippet", async () => {
+        await navigator.clipboard.writeText(c.snippet);
+        toast("Copied " + c.name + " MCP config");
+      })
+    );
+    if (c.registered) {
+      row.append(
+        button(
+          "Disconnect",
+          async () => {
+            const res = await send("mcp/unregister", { client: c.id });
+            renderMcpStatus(res.status);
+            toast("Disconnected " + c.name);
+          },
+          "btn btn-sm delta-neg"
+        )
+      );
+    }
+    card.append(top, cfgPath, notes, row);
+    list.append(card);
+  }
+}
+
+async function openMcpModal() {
+  show("mcpModal");
+  const status = await api("/api/mcp/status");
+  renderMcpStatus(status);
+}
+
+async function viewMcpRunbook() {
+  const { markdown } = await api("/api/mcp/runbook");
+  hide("mcpModal");
+  $("detailTitle").textContent = "AI Agent MCP Runbook & Tool Registry";
+  const body = $("detailBody");
+  body.replaceChildren();
+  const bar = element("div", null, "toolbar");
+  bar.append(
+    button("Copy Full Runbook", async () => {
+      await navigator.clipboard.writeText(markdown);
+      toast("Copied AI Agent Runbook to clipboard");
+    }, "btn btn-sm btn-gold"),
+    button("Back to AI / MCP", () => {
+      hide("detailModal");
+      openMcpModal();
+    })
+  );
+  const pre = element("pre", markdown, "small");
+  pre.style.whiteSpace = "pre-wrap";
+  pre.style.maxHeight = "62vh";
+  pre.style.overflow = "auto";
+  body.append(bar, pre);
+  show("detailModal");
+}
+
+window.openMcpModal = openMcpModal;
+window.viewMcpRunbook = viewMcpRunbook;
+
 function setupStudio() {
   onClick("btnLibrary", openLibrary);
   onClick("btnSave", saveBuild);
@@ -602,6 +707,25 @@ function setupStudio() {
   });
   onClick("btnOpenCodeModal", () => codeModal(false));
   onClick("btnExportCode", () => codeModal(true));
+  if ($("btnMcpModal")) {
+    onClick("btnMcpModal", openMcpModal);
+    onClick("btnMcpRegisterAll", async () => {
+      const res = await send("mcp/register", { client: "all" });
+      renderMcpStatus(res.status);
+      toast("Registered pob-poe2 in " + res.updated.length + " AI client(s)");
+    });
+    onClick("btnMcpCopyJson", async () => {
+      const st = mcpCache || (await api("/api/mcp/status"));
+      await navigator.clipboard.writeText(st.standard_json);
+      toast("Copied mcpServers JSON to clipboard");
+    });
+    onClick("btnMcpCopyPrompt", async () => {
+      const st = mcpCache || (await api("/api/mcp/status"));
+      await navigator.clipboard.writeText(st.agent_prompt);
+      toast("Copied AI Agent prompt instructions");
+    });
+    onClick("btnMcpRunbook", viewMcpRunbook);
+  }
   onClick("btnDoImportCode", previewOrImport);
   onClick("btnCopyCode", () => copyBuild(false, $("codeTextarea").value));
   onClick("btnCopyLink", () => copyBuild(true, $("codeTextarea").value));

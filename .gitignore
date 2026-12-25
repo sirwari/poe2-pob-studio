@@ -5,7 +5,12 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 dist/
+dist-portable/
 build/
+desktop/node_modules/
+desktop/dist/
+desktop/.stage/
+*.bak
 .pytest_cache/
 *.log
 .DS_Store

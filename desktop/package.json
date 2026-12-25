@@ -1,0 +1,74 @@
+{
+  "name": "poe2-pob-studio-desktop",
+  "version": "0.1.0",
+  "description": "Portable zero-install desktop app for PoE2 PoB Studio (Headless Path of Building PoE2 + 32-tool MCP Server)",
+  "productName": "PoE2 PoB Studio",
+  "author": "PoE2 PoB Studio",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack:dir": "electron-builder --dir",
+    "dist:portable": "electron-builder --win portable",
+    "dist:mac": "electron-builder --mac zip",
+    "dist:linux": "electron-builder --linux AppImage tar.gz"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.poe2pobstudio.desktop",
+    "productName": "PoE2 PoB Studio",
+    "electronDist": "node_modules/electron/dist",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": ".stage/backend",
+        "to": "backend"
+      },
+      {
+        "from": ".stage/lua",
+        "to": "lua"
+      },
+      {
+        "from": ".stage/vendor",
+        "to": "vendor"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        "dir"
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "PoE2-PoB-Studio-SingleFile-${version}.exe"
+    },
+    "mac": {
+      "icon": "assets/icon.png",
+      "category": "public.app-category.games",
+      "target": [
+        "zip"
+      ]
+    },
+    "linux": {
+      "icon": "assets/icon.png",
+      "category": "Game",
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ]
+    }
+  }
+}

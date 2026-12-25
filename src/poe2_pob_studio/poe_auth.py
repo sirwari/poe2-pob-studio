@@ -78,9 +78,9 @@ def _http_request(
 
 
 def load_tokens() -> dict[str, Any] | None:
-    if not TOKEN_PATH.exists():
-        return None
     try:
+        if not TOKEN_PATH.exists():
+            return None
         return json.loads(TOKEN_PATH.read_text(encoding="utf-8"))
     except Exception:
         return None
@@ -96,8 +96,11 @@ def save_tokens(data: dict[str, Any]) -> None:
 
 
 def clear_tokens() -> None:
-    if TOKEN_PATH.exists():
-        TOKEN_PATH.unlink()
+    try:
+        if TOKEN_PATH.exists():
+            TOKEN_PATH.unlink()
+    except OSError:
+        pass
 
 
 def _exchange_code(code: str, redirect_uri: str, code_verifier: str) -> dict[str, Any]:

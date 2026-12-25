@@ -17,6 +17,8 @@ dependencies = [
 [project.scripts]
 poe2-pob-mcp = "poe2_pob_studio.mcp_server:main"
 poe2-pob-web = "poe2_pob_studio.web_server:main"
+poe2-pob-mcp-register = "poe2_pob_studio.mcp_register:main"
+poe2-pob-backend = "poe2_pob_studio.standalone:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

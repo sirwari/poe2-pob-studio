@@ -92,6 +92,7 @@ class PoBEngine:
             existing_ld = env.get("LD_LIBRARY_PATH", "")
             env["LD_LIBRARY_PATH"] = f"{lib_dir}:{existing_ld}" if existing_ld else lib_dir
 
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         self._proc = subprocess.Popen(
             [str(self.luajit_bin), str(self.bridge_script)],
             cwd=str(self.src_dir),
@@ -103,32 +104,36 @@ class PoBEngine:
             errors="replace",
             bufsize=1,
             env=env,
+            creationflags=creationflags,
         )
 
-        assert self._proc.stdout is not None
-        ready_line = self._proc.stdout.readline()
-        if not ready_line:
-            stderr_out = self._proc.stderr.read() if self._proc.stderr else ""
-            self.close_locked()
-            raise PoBEngineError(f"PoB LuaJIT bridge failed to start:\n{stderr_out}")
-        try:
-            self.startup_info = json.loads(ready_line)
-        except json.JSONDecodeError as exc:
-            stderr_out = self._proc.stderr.read() if self._proc.stderr else ""
-            self.close_locked()
-            raise PoBEngineError(
-                f"Invalid startup line from PoB bridge: {ready_line!r}\n{stderr_out}"
-            ) from exc
+        stderr_tail: list[str] = []
 
         def _drain_stderr(pipe: Any) -> None:
             try:
-                for _ in pipe:
-                    pass
+                for line in pipe:
+                    if len(stderr_tail) < 80:
+                        stderr_tail.append(line)
             except Exception:
                 pass
 
         if self._proc.stderr is not None:
             threading.Thread(target=_drain_stderr, args=(self._proc.stderr,), daemon=True).start()
+
+        assert self._proc.stdout is not None
+        ready_line = self._proc.stdout.readline()
+        if not ready_line:
+            stderr_out = "".join(stderr_tail)
+            self.close_locked()
+            raise PoBEngineError(f"PoB LuaJIT bridge failed to start:\n{stderr_out}")
+        try:
+            self.startup_info = json.loads(ready_line)
+        except json.JSONDecodeError as exc:
+            stderr_out = "".join(stderr_tail)
+            self.close_locked()
+            raise PoBEngineError(
+                f"Invalid startup line from PoB bridge: {ready_line!r}\n{stderr_out}"
+            ) from exc
 
     def close_locked(self) -> None:
         if self._proc is not None:

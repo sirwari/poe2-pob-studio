@@ -39,10 +39,30 @@ function fmtNum(v, decimals = 0) {
   });
 }
 
+function isDarkMode() {
+  return document.documentElement.getAttribute("data-theme") === "dark";
+}
+
+function applyTheme(theme) {
+  if (theme === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+  const btn = $("btnTheme");
+  if (btn) btn.textContent = theme === "dark" ? "Light" : "Dark";
+  try { localStorage.setItem("poe2_theme", theme); } catch {}
+  drawTree();
+}
+
+function toggleTheme() {
+  applyTheme(isDarkMode() ? "light" : "dark");
+}
+
 function toast(msg, isError = false) {
   const el = $("toast");
   el.textContent = msg;
-  el.style.borderColor = isError ? "#e05252" : "#dfb86b";
+  el.style.borderColor = isError ? "var(--neg)" : "var(--btn-inv-bg)";
   el.classList.remove("hidden");
   clearTimeout(toast._t);
   toast._t = setTimeout(() => el.classList.add("hidden"), 3500);
@@ -151,7 +171,7 @@ function renderState() {
     .join("");
 
   $("maxHitGrid").innerHTML = [
-    ["Phys", d.phys_max_hit, "#ccc"],
+    ["Phys", d.phys_max_hit, "var(--ink-2)"],
     ["Fire", d.fire_max_hit, "var(--fire)"],
     ["Cold", d.cold_max_hit, "var(--cold)"],
     ["Light", d.lightning_max_hit, "var(--lightning)"],
@@ -167,9 +187,9 @@ function renderState() {
 
   // Attributes
   $("attrRow").innerHTML = [
-    ["STR", a.str, a.req_str, "#e87070"],
-    ["DEX", a.dex, a.req_dex, "#6bd488"],
-    ["INT", a.int, a.req_int, "#6db0f7"],
+    ["STR", a.str, a.req_str, "var(--life)"],
+    ["DEX", a.dex, a.req_dex, "var(--pos)"],
+    ["INT", a.int, a.req_int, "var(--mana)"],
   ]
     .map(
       ([lbl, val, req, col]) => `<div class="attr-box">
@@ -676,7 +696,7 @@ function renderStratDetail(s, rates) {
   const rowHtml = (r) => {
     const srcCls = r.source.includes("Trade2 Live") ? "live-t2" : r.source === "poe.ninja" ? "live-nj" : "";
     const nameHtml = r.trade_url
-      ? `<a href="${r.trade_url}" target="_blank" rel="noopener" style="color:#9fc4ff;text-decoration:none">${escapeHTML(r.name)} ↗</a>`
+      ? `<a href="${r.trade_url}" target="_blank" rel="noopener" style="color:var(--link);text-decoration:underline;text-underline-offset:2px">${escapeHTML(r.name)} ↗</a>`
       : `<span>${escapeHTML(r.name)}</span>`;
     return `<tr>
       <td>
@@ -848,13 +868,40 @@ function drawTree() {
 
   const q = state.searchQuery.trim().toLowerCase();
   const s = state.cam.scale;
+  const dark = isDarkMode();
 
-  // Draw edges
+  // Subtle circular medallion framing the centered Ascendancy wheel
+  if (state.graph.ascCenterMeta) {
+    const { name, radius } = state.graph.ascCenterMeta;
+    const center = worldToScreen(0, 0, canvas);
+    const rr = radius * s;
+    if (rr > 8) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, rr, 0, Math.PI * 2);
+      ctx.fillStyle = dark ? "#141412" : "#efefe9";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = dark ? "#3f3f3a" : "#b8b8b0";
+      ctx.stroke();
+      if (rr > 34) {
+        ctx.fillStyle = dark ? "#8e8e88" : "#6e6e6a";
+        ctx.font = `700 ${Math.max(8, Math.min(11, Math.round(rr * 0.14)))}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(String(name || "ASCENDANCY").toUpperCase(), center.x, center.y - rr + Math.max(8, rr * 0.1));
+      }
+      ctx.restore();
+    }
+  }
+
+  // Draw edges (skip the long wire linking class start to ascendancy cluster)
   ctx.lineWidth = Math.max(1, s * 22);
   for (const [idA, idB] of state.graph.edges) {
     const a = state.nodeById.get(idA);
     const b = state.nodeById.get(idB);
     if (!a || !b) continue;
+    if (Boolean(a.asc) !== Boolean(b.asc)) continue;
     const pA = worldToScreen(a.x, a.y, canvas);
     const pB = worldToScreen(b.x, b.y, canvas);
     if (
@@ -863,10 +910,10 @@ function drawTree() {
     ) continue;
 
     if (a.alloc && b.alloc) {
-      ctx.strokeStyle = (a.ws || b.ws) ? "#43d1be" : "#dfb86b";
-      ctx.lineWidth = Math.max(2, s * 42);
+      ctx.strokeStyle = (a.ws || b.ws) ? (dark ? "#43d1be" : "#147a72") : (dark ? "#e8c468" : "#111111");
+      ctx.lineWidth = Math.max(2, s * 44);
     } else {
-      ctx.strokeStyle = "#263047";
+      ctx.strokeStyle = dark ? "#2e2e2a" : "#d2d2cc";
       ctx.lineWidth = Math.max(0.8, s * 16);
     }
     ctx.beginPath();
@@ -902,29 +949,35 @@ function drawTree() {
     }
 
     if (n.alloc) {
-      ctx.fillStyle = n.ws ? "#43d1be" : n.t === "K" ? "#ff9b42" : "#f2c45a";
+      ctx.fillStyle = n.ws ? (dark ? "#43d1be" : "#147a72") : n.t === "K" ? (dark ? "#ef7d48" : "#b8441e") : (dark ? "#e8c468" : "#111111");
     } else if (heat) {
-      ctx.fillStyle = "#49d17d";
+      ctx.fillStyle = dark ? "#49d17d" : "#1a7a42";
     } else if (n.t === "K") {
-      ctx.fillStyle = "#5c3420";
+      ctx.fillStyle = dark ? "#3b2218" : "#f2dfd7";
     } else if (n.t === "N") {
-      ctx.fillStyle = "#2b3752";
+      ctx.fillStyle = dark ? "#2a2a26" : "#e6e6e1";
     } else if (n.t === "J") {
-      ctx.fillStyle = "#1c4352";
+      ctx.fillStyle = dark ? "#193030" : "#dcebe9";
     } else {
-      ctx.fillStyle = "#1a2233";
+      ctx.fillStyle = dark ? "#1a1a18" : "#f6f6f3";
     }
     ctx.fill();
 
-    ctx.lineWidth = n.alloc ? Math.max(1.5, r * 0.25) : 1;
-    ctx.strokeStyle = n.alloc ? "#fff2c6" : n.t === "K" ? "#e87a3d" : n.t === "N" ? "#7b8fb8" : "#384666";
+    ctx.lineWidth = n.alloc ? Math.max(1.4, r * 0.2) : 1;
+    ctx.strokeStyle = n.alloc
+      ? (dark ? "#fff0c2" : "#9c6615")
+      : n.t === "K"
+        ? (dark ? "#ef7d48" : "#b8441e")
+        : n.t === "N"
+          ? (dark ? "#8c8c84" : "#555552")
+          : (dark ? "#4a4a44" : "#a8a8a2");
     ctx.stroke();
 
     if (matched || heat || (state.hoveredNode && state.hoveredNode.id === n.id)) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = matched ? "#38e8ff" : heat ? "#49d17d" : "#ffffff";
+      ctx.strokeStyle = matched ? (dark ? "#5ca2eb" : "#1d5fa8") : heat ? (dark ? "#49d17d" : "#1a7a42") : (dark ? "#ffffff" : "#111111");
       ctx.stroke();
     }
   }
@@ -1031,8 +1084,41 @@ function setupTreeCanvas() {
   });
 }
 
+function centerAscendancyNodes(graph) {
+  const ascNodes = graph.nodes.filter((n) => Boolean(n.asc));
+  if (!ascNodes.length) {
+    graph.ascCenterMeta = null;
+    return;
+  }
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const n of ascNodes) {
+    if (n.x < minX) minX = n.x;
+    if (n.x > maxX) maxX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.y > maxY) maxY = n.y;
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const span = Math.max(1, maxX - minX, maxY - minY);
+  // Scale so the entire ascendancy wheel fits cleanly inside the empty center ring (~1470 radius)
+  const targetDiameter = 1750;
+  const factor = Math.min(1, targetDiameter / span);
+  let maxDist = 0;
+  for (const n of ascNodes) {
+    n.x = (n.x - cx) * factor;
+    n.y = (n.y - cy) * factor;
+    const d = Math.hypot(n.x, n.y);
+    if (d > maxDist) maxDist = d;
+  }
+  graph.ascCenterMeta = {
+    name: graph.ascendancy_name || ascNodes[0].asc || "Ascendancy",
+    radius: Math.max(600, maxDist + 160),
+  };
+}
+
 function loadGraphData(graph, recenter = true) {
   clearHover();
+  centerAscendancyNodes(graph);
   state.graph = graph;
   state.nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
   if (recenter) fitTree(true);
@@ -1311,5 +1397,9 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) { toast(e.message, true); }
   };
 
+  if ($("btnTheme")) {
+    $("btnTheme").textContent = isDarkMode() ? "Light" : "Dark";
+    $("btnTheme").onclick = toggleTheme;
+  }
   setupStudio();
 });
