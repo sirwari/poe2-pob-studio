@@ -1,18 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
+
 <head>
+  <meta name="color-scheme" content="dark">
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://web.poecdn.com https://cdn.pathofexile.com https://poe.ninja; base-uri 'none'; object-src 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PoE2 PoB Studio</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Cpath d='M11 7v18M21 7v18' stroke='%23ffffff' stroke-width='3.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/style.css?v=10" />
-  <script>try{if(localStorage.getItem("poe2_theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch{}</script>
+  <link rel="icon" href="/static/crest.svg" />
+  <link rel="stylesheet" href="/static/style.css?v=16" />
 </head>
 <body>
   <header class="topbar">
     <button id="btnStats" class="btn mobile-only">Stats</button>
     <div class="brand">
-      <div class="brand-crest">II</div>
+      <div class="brand-crest"><img src="/static/crest.svg" alt=""></div>
       <div>
         <div class="brand-title">PoE2 PoB Studio</div>
         <div class="brand-sub" id="engineMeta">Connecting to PoB-PoE2...</div>
@@ -36,7 +38,6 @@
       <button class="btn" id="btnExportCode">Export PoB</button>
       <button class="btn" id="btnMcpModal" title="Connect AI Agents via MCP">AI / MCP</button>
       <button class="btn" id="btnPalette" title="Commands (Ctrl/⌘ K)">Commands</button>
-      <button class="btn" id="btnTheme" title="Toggle light / dark mode">Dark</button>
       <button class="btn" id="btnHelp" aria-label="Keyboard shortcuts">?</button>
     </div>
   </header>
@@ -90,11 +91,13 @@
     <main class="main-pane">
       <nav class="tabs">
         <button class="tab active" data-tab="tree">Passive Tree</button>
-        <button class="tab" data-tab="skills">Skills &amp; Supports</button>
-        <button class="tab" data-tab="items">Equipment &amp; Compare</button>
+        <button class="tab" data-tab="skills">Skills</button>
+        <button class="tab" data-tab="items">Equipment</button>
+        <button class="tab" data-tab="craft">Crafting</button>
         <button class="tab" data-tab="config">Configuration</button>
-        <button class="tab" data-tab="farming">Farming Strats</button>
-        <button class="tab" data-tab="compare">Compare Builds</button>
+        <button class="tab" data-tab="farming">Farming</button>
+        <button class="tab" data-tab="compare">Compare</button>
+        <button class="tab" data-tab="workspace">Workspace</button>
       </nav>
 
       <!-- TAB 1: PASSIVE TREE -->
@@ -124,7 +127,9 @@
           </div>
           <div class="tree-legend">
             <span><i class="dot alloc"></i>Allocated</span>
-            <span><i class="dot ws"></i>Weapon Set</span>
+            <span><i class="dot ws1"></i>Weapon Set I</span>
+            <span><i class="dot ws2"></i>Weapon Set II</span>
+            <span><i class="dot ws3"></i>Weapon Set III</span>
             <span><i class="dot keystone"></i>Keystone</span>
             <span><i class="dot notable"></i>Notable</span>
             <span><i class="dot heat"></i>Top Power</span>
@@ -213,6 +218,7 @@
       </section>
 
       <!-- TAB 4: CONFIGURATION -->
+      <section class="tab-panel" id="tab-craft"></section>
       <section class="tab-panel" id="tab-config">
         <div class="toolbar config-search">
           <input type="text" id="configQuery" placeholder="Search all configuration options…" />
@@ -282,6 +288,7 @@
             <span class="farm-pill">Loading live economy...</span>
           </div>
           <div class="farm-controls">
+            <button id="logStrategy" class="btn">Log run</button>
             <select id="farmSortSelect" title="Sort strategies">
               <option value="div_hr">Sort: Est. Div / Hour</option>
               <option value="build_fit">Sort: Best Build-Fit</option>
@@ -301,6 +308,7 @@
           </div>
         </div>
       </section>
+      <section class="tab-panel" id="tab-workspace"></section>
       <section class="tab-panel" id="tab-compare">
         <div class="compare-workspace stack">
           <div class="config-card stack">
@@ -426,7 +434,21 @@
   </div>
 
   <div class="toast hidden" id="toast"></div>
-  <script src="/static/app.js?v=8"></script>
-  <script src="/static/studio.js?v=2"></script>
+  <dialog id="saveDialog" aria-labelledby="saveHeading">
+    <form method="dialog">
+      <h2 id="saveHeading">Save to Builds</h2>
+      <label>Build name<input id="saveName" maxlength="100" required pattern=".*\S.*" autofocus></label>
+      <div class="form-actions">
+        <button class="btn" type="button" id="cancelSave">Cancel</button>
+        <button class="btn btn-gold" value="save">Save build</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="/static/art.js?v=3"></script>
+  <script src="/static/app.js?v=14"></script>
+  <script src="/static/bench.js"></script>
+  <script src="/static/craft.js?v=4"></script>
+  <script src="/static/studio.js?v=3"></script>
+  <script src="/static/workspace.js"></script>
 </body>
 </html>

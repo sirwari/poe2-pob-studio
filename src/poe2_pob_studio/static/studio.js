@@ -50,12 +50,35 @@ async function refreshLibrary() {
   renderLibrary();
 }
 
+function requestBuildName(initial) {
+  const dialog = $("saveDialog");
+  const input = $("saveName");
+  dialog.returnValue = "";
+  input.value = initial;
+  $("cancelSave").onclick = () => dialog.close("cancel");
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => {
+      resolve(dialog.returnValue === "save" ? input.value.trim() : null);
+    }, { once: true });
+    dialog.showModal();
+    input.select();
+  });
+}
+
+let saving = false;
 async function saveBuild(asNew = false) {
+  if (saving) return;
+  saving = true;
+  try { await persistBuild(asNew); }
+  finally { saving = false; }
+}
+
+async function persistBuild(asNew) {
   let response;
   if (session.loaded && !asNew) {
     response = await send("library/" + session.loaded.id, { save_current: true }, "PUT");
   } else {
-    const name = prompt("Build name", session.loaded?.name || state.data?.stats.summary.build_name || "");
+    const name = await requestBuildName(session.loaded?.name || state.data?.stats.summary.build_name || "");
     if (name === null) return;
     response = await send("library", { name });
   }
@@ -553,6 +576,7 @@ function paletteKeys(e) {
 }
 
 function shortcutKeys(e) {
+  if ($("saveDialog").open) return;
   const overlay = document.querySelector(".modal-backdrop:not(.hidden)");
   if (e.key === "Escape") {
     if (overlay) overlay.classList.add("hidden");
@@ -600,7 +624,7 @@ function renderMcpStatus(status) {
   const badgeCls = doc.healthy ? "delta-pos" : "delta-neg";
   const head = element("div", null, "toolbar");
   head.append(
-    element("strong", doc.healthy ? "Engine Ready · 32 MCP Tools Active" : "Engine Setup Incomplete", badgeCls),
+    element("strong", doc.healthy ? "Engine Ready · 33 MCP Tools Active" : "Engine Setup Incomplete", badgeCls),
     element("span", modeLabel, "muted small")
   );
   const cmdLine = element("div", status.command + " " + (status.args || []).join(" "), "muted small");

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
+const { nativeTheme, app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -6,6 +6,7 @@ const net = require("net");
 const os = require("os");
 const path = require("path");
 
+nativeTheme.themeSource = "dark";
 const DEFAULT_PORT = 8787;
 let mainWindow = null;
 let backendProc = null;
@@ -136,7 +137,7 @@ function probeStudioHealth(port, timeoutMs = 500) {
         res.on("end", () => {
           try {
             const parsed = JSON.parse(raw);
-            resolve(Boolean(parsed && parsed.ok && parsed.service === "poe2-pob-studio"));
+            resolve(Boolean(parsed && parsed.ok && parsed.service === "poe2-pob-studio" && parsed.workspace_version === 1));
           } catch {
             resolve(false);
           }
@@ -171,7 +172,7 @@ function findAvailablePort(preferredPort) {
 }
 
 function buildSplashDataUrl(message, isError = false) {
-  const accent = isError ? "#e05a5a" : "#d4a652";
+  const accent = isError ? "#e05a5a" : "#ff3b00";
   const sub = isError
     ? "Check Help -> View Engine Startup Logs for details."
     : "Warming headless LuaJIT Path of Building (PoE2) calculation engine...";
@@ -180,17 +181,17 @@ function buildSplashDataUrl(message, isError = false) {
 <style>
   body {
     margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: #0f0f0e; color: #ebebea;
+    background: #090909; color: #ebebea;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
     user-select: none;
   }
   .box {
     text-align: center; max-width: 480px; padding: 36px 40px;
-    border: 1px solid #2a2a27; background: #161614;
+    border: 1px solid #333; background: #101010;
   }
   .crest {
     display: inline-flex; width: 48px; height: 48px; align-items: center; justify-content: center;
-    border: 1.5px solid ${accent}; color: ${accent}; font-weight: 700; font-size: 20px;
+    border: 1px solid ${accent}; color: ${accent}; font-weight: 700; font-size: 20px;
     letter-spacing: 2px; margin-bottom: 18px;
   }
   h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; letter-spacing: 0.4px; }
@@ -210,7 +211,7 @@ function buildSplashDataUrl(message, isError = false) {
 </style></head>
 <body>
   <div class="box">
-    <div class="crest">II</div>
+    <div class="crest">//</div>
     <h1>${message}</h1>
     <p>${sub}</p>
     <div class="bar"><div class="fill"></div></div>
@@ -361,7 +362,7 @@ function buildAppMenu() {
           click: () => runPageJs("window.openMcpModal && window.openMcpModal()"),
         },
         {
-          label: "View AI Agent Runbook & 32-Tool Registry",
+          label: "View AI Agent Runbook & 33-Tool Registry",
           click: () => runPageJs("window.viewMcpRunbook && window.viewMcpRunbook()"),
         },
       ],
@@ -416,7 +417,7 @@ async function createMainWindow() {
     minWidth: 960,
     minHeight: 640,
     title: "PoE2 PoB Studio",
-    backgroundColor: "#0f0f0e",
+    backgroundColor: "#090909",
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     show: false,
     webPreferences: {

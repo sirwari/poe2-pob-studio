@@ -4,7 +4,7 @@ A portable, headless **Path of Building (Path of Exile 2)** toolkit with:
 
 - **Zero-Install Portable Desktop App (Electron)** — double-click `PoE2 PoB Studio.exe` (or `AppImage` / `.app`) and the app window pops straight open. Bundles Chromium, Python, compiled LuaJIT, and `PathOfBuilding-PoE2` so friends need **zero** dependencies or installation wizards.
 - **Interactive Local UI** (`http://localhost:8787` or native desktop window) — zoomable/pannable HTML5 Canvas passive skill tree (real PoE2 `1_0` geometry with click-to-allocate & DPS/EHP node power heatmaps), PoB stats sidebar, equipment paper-doll viewer + live item comparator, skill groups + support gem optimizer, configuration panel, **live Farming Strats tracker** (`poe.ninja` + `Trade2` tablets + PoB Build-Fit), and one-click PoB share code import/export.
-- **One-Click MCP AI Integration + 32-Tool Server (`pob-poe2`)** — click **AI / MCP** in the top bar (or run `poe2-pob-mcp-register --register all`) to connect Antigravity, Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, and OpenAI Codex to real PoB-PoE2 math and your shared Builds library. Full agent guide: [docs/MCP_AGENT_RUNBOOK.md](docs/MCP_AGENT_RUNBOOK.md).
+- **One-Click MCP AI Integration + 33-Tool Server (`pob-poe2`)** — click **AI / MCP** in the top bar (or run `poe2-pob-mcp-register --register all`) to connect Antigravity, Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, and OpenAI Codex to real PoB-PoE2 math and your shared Builds library. Full agent guide: [docs/MCP_AGENT_RUNBOOK.md](docs/MCP_AGENT_RUNBOOK.md).
 - **Native Scalpel Plugin (`poe2-farm-value`)** — brings the live Farming Strats tracker straight into Scalpel as a tab & in-game overlay using Scalpel's native live prices plus automatic localhost sync with PoE2 PoB Studio for Trade2 tablet medians and PoB Build-Fit grades.
 - **One-Time GGG OAuth2 Character Importer** — pulls your live PoE2 characters directly from `api.pathofexile.com` using PoB-PoE2's official PKCE OAuth flow (`localhost:49082–49084`), saving a refresh token locally (`~/.config/pob-poe2-mcp/auth.json`).
 
@@ -159,7 +159,7 @@ Sign in on `pathofexile.com` and click **Authorize**. Your refresh token is stor
 
 ## Connecting AI Agents via MCP (`pob-poe2`)
 
-See the full **[AI Agent MCP Runbook & 32-Tool Registry](docs/MCP_AGENT_RUNBOOK.md)** for tool schemas and optimization playbooks.
+See the full **[AI Agent MCP Runbook & 33-Tool Registry](docs/MCP_AGENT_RUNBOOK.md)** for tool schemas and optimization playbooks.
 
 - **In-App One-Click:** Open PoE2 PoB Studio → click **AI / MCP** in the top bar → click **Connect All Detected AI Apps** (or connect individual clients).
 - **CLI One-Liner & Health Doctor:**
@@ -188,3 +188,23 @@ You can click **Export PoB Code** in the Web UI (or call `pob_export_build`) and
 - **Path of Building-PoE2** (Windows / Wine / Lutris / Proton)
 - **PoB Redux** (native Linux AppImage)
 - **pobb.in** / **poe.ninja**
+
+## Workspace and recovery
+
+Open **Workspace** to log farming sessions, attach guides to saved builds, compare live rare upgrades, and restore one of the most recent 20 checkpoints. The farming log uses total session cost and loot. Current Ex conversion requires a loaded economy snapshot. A missing required price excludes a strategy from hourly ranking.
+
+The first library operation imports the existing JSON index and XML files into `studio.sqlite`. SQLite is authoritative. XML and JSON copies are maintained for compatibility. Back up the entire library directory before downgrading.
+
+**Find upgrades** uses the signed-in desktop account. It checks up to ten low-price listings for the equipped base and runs each supported candidate through the current PoB build. Check the item text, requirements, sockets and trade listing before buying. Artwork is loaded from PoE CDN links supplied by character imports and Trade2. The offline fallback uses local symbols.
+
+**Crafting** includes a manual bench with an undo stack, checkpoint, directed rolls, essence mappings from PoB, and repeated independent roll trials. Enter the revealed desecration modifier or final corrupted text from the game. Prices are illustrative until edited. Choose a miss penalty to stress-test open affix value. Zero assumes unchanged same-rarity value. Estimated probabilities use uniform available tiers unless measured counts are supplied through MCP.
+
+## Hosted accounts and build sync
+
+Use a single server worker behind an HTTPS reverse proxy. Keep the upstream on loopback. Provision `POB_STUDIO_USERS` in the server environment as a JSON object mapping lowercase account IDs to unique random secrets of at least 20 characters. Use `POB_HOSTED_ROOT` to select a persistent writable data directory. Each account gets a separate library, recovery log, guides, runs and PoB session. The desktop OAuth, Trade2 search and machine configuration actions are local-only.
+
+```powershell
+.venv/Scripts/python -m poe2_pob_studio.web_server --hosted --host 127.0.0.1 --port 8790
+```
+
+On the desktop set `POB_SYNC_URL` to the final HTTPS origin and `POB_SYNC_AUTH` to the provisioned username and secret joined by a colon. Restart the desktop app. **Workspace → Recovery & sync → Sync saved builds** transfers saved builds in both directions. Each distinct name, notes and XML combination is preserved as a version. Deletions stay local. Guides, run history, unsaved edits and OAuth credentials stay on their original device. Sync is manual. Keep credentials outside the project and the portable ZIP.

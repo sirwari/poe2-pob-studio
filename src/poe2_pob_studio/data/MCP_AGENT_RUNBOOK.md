@@ -2,7 +2,7 @@
 
 This document is both:
 1. **A Human Setup & Registration Guide** for connecting AI assistants (Antigravity, Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, OpenAI Codex) to `PoE2 PoB Studio` in one click.
-2. **An Operational Runbook & Complete 32-Tool Registry for AI Agents** driving the real headless **Path of Building Community (Path of Exile 2)** calculation engine via MCP (`pob-poe2`).
+2. **An Operational Runbook & Complete 33-Tool Registry for AI Agents** driving the real headless **Path of Building Community (Path of Exile 2)** calculation engine via MCP (`pob-poe2`).
 
 > **MCP Resource URI:** Connected MCP agents can read this entire document dynamically at any time via `pob://runbook`.
 
@@ -75,7 +75,11 @@ Target specific clients with `--register antigravity claude-desktop cursor claud
 
 ---
 
-## 3. Complete 32-Tool MCP Registry (`pob-poe2`)
+## 3. Complete 33-Tool MCP Registry (`pob-poe2`)
+
+### Craft planning
+
+Give the vision agent an item screenshot. Transcribe the exact base, item level and ordinary explicit mods in priority order. Confirm unclear text. Call **pob_plan_craft** with item_text, base, level, optional budget and prices in Ex. Report the first-hit minimum, deferred goals and unmatched lines. Prices are illustrative until supplied. Stop on a miss and reassess. No build mutation.
 
 ### A. Engine & Build Session Lifecycle (4 Tools)
 
@@ -201,7 +205,13 @@ Target specific clients with `--register antigravity claude-desktop cursor claud
 
 ## 5. Built-In MCP Prompts & Resources
 
-- **Resource `pob://runbook`** — Returns this full Markdown runbook and 32-tool registry.
+- **Resource `pob://runbook`** — Returns this full Markdown runbook and 33-tool registry.
 - **Prompt `audit_poe2_build(source="")`** — Structured prompt workflow for an end-to-end PoE2 build audit.
 - **Prompt `optimize_poe2_passives(points_budget=5, focus="CombinedDPS")`** — Structured workflow for passive tree point-efficiency optimization.
 - **Prompt `evaluate_poe2_gear(item_text, slot_name="")`** — Structured workflow for evaluating a PoE2 trade item swap.
+
+### Dropped gear and upgrade searches
+
+For a dropped item use pob_plan_craft with optimize_drop=true, full English item_text, exact league, budget in Ex and depth 1–3. Supply up to three explicit target groups. Request a sensitivity run with miss_penalty_pct when open affixes carry value. Report the seller count, quoted spread, assumed unit prices, chance model, loss_chance and worst_net. Treat insufficient evidence as a reason to withhold a trade recommendation. Report estimated odds as such.
+
+To find upgrades use pob_compare_item with search containing league, base, slot, budget, metric, min_ehp, min_res and optional group and minimum. Use an equipped base and slot from pob_get_items. This checks up to ten market offers per search. Show the candidate text, listing link and PoB deltas. Ask before changing the build.

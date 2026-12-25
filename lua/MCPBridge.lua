@@ -1426,6 +1426,7 @@ function handlers.get_skills()
 			local ge = g.grantedEffect or (g.gemData and g.gemData.grantedEffect)
 			table.insert(gems, {
 				index = gidx,
+				gem_color = ge and ge.color or 4,
 				name = stripColors(g.nameSpec or (ge and ge.name) or ""),
 				gem_id = g.gemId,
 				skill_id = g.skillId,
@@ -1627,6 +1628,7 @@ function handlers.rank_supports(params)
 						if delta ~= 0 or params.include_zero then
 							table.insert(results, {
 								name = gd.name,
+								gem_color = ge.color or 4,
 								gem_id = gid,
 								stat = statKey,
 								base_val = baseVal,

@@ -39,26 +39,6 @@ function fmtNum(v, decimals = 0) {
   });
 }
 
-function isDarkMode() {
-  return document.documentElement.getAttribute("data-theme") === "dark";
-}
-
-function applyTheme(theme) {
-  if (theme === "dark") {
-    document.documentElement.setAttribute("data-theme", "dark");
-  } else {
-    document.documentElement.removeAttribute("data-theme");
-  }
-  const btn = $("btnTheme");
-  if (btn) btn.textContent = theme === "dark" ? "Light" : "Dark";
-  try { localStorage.setItem("poe2_theme", theme); } catch {}
-  drawTree();
-}
-
-function toggleTheme() {
-  applyTheme(isDarkMode() ? "light" : "dark");
-}
-
 function toast(msg, isError = false) {
   const el = $("toast");
   el.textContent = msg;
@@ -81,6 +61,9 @@ async function api(path, opts = {}) {
 /* ======================== RENDER SIDEBAR ======================== */
 function renderState() {
   const { stats, skills, items, config } = state.data;
+  if (state.data.hosted) {
+    for (const id of ["btnOpenCharImport", "btnMcpModal", "tradeAnalyze", "btnRefreshTrade2", "btnRefreshNinja"]) $(id).hidden = true;
+  }
   const s = stats.summary;
   const o = stats.offence;
   const d = stats.defence;
@@ -104,6 +87,8 @@ function renderState() {
     const opt = document.createElement("option");
     opt.value = g.index;
     opt.textContent = lbl;
+    opt.className = gemClass(activeGem);
+    if (g.is_main) sel.className = opt.className;
     if (g.is_main) opt.selected = true;
     sel.appendChild(opt);
   }
@@ -134,7 +119,7 @@ function renderState() {
     .map(
       (b) => `
     <div class="res-bar-row">
-      <div class="res-bar-head"><span>${b.label}</span><strong style="color:${b.color}">${b.val}</strong></div>
+      <div class="res-bar-head" style="color:${b.color}"><span>${b.label}</span><strong style="color:${b.color}">${b.val}</strong></div>
       <div class="bar-track"><div class="bar-fill" style="width:${b.pct}%;background:${b.color}"></div></div>
     </div>`
     )
@@ -150,9 +135,9 @@ function renderState() {
   $("resGrid").innerHTML = resItems
     .map((x) => {
       const uncapped = !x.isChaos && typeof x.val === "number" && x.val < x.max;
-      return `<div class="res-pill ${uncapped ? "uncapped" : ""}">
-        <div class="r-lbl" style="color:${x.col}">${x.name}</div>
-        <div class="r-val" style="color:${x.col}">${x.val === "CI" ? "CI" : x.val + "%"}</div>
+      return `<div class="res-pill ${uncapped ? "uncapped" : ""}" style="--element:${x.col}">
+        <div class="r-lbl" >${x.name}</div>
+        <div class="r-val" >${x.val === "CI" ? "CI" : x.val + "%"}</div>
         <div class="r-cap">${x.val === "CI" ? "Immune" : x.over > 0 ? `+${x.over}%` : `cap ${x.max ?? "—"}%`}</div>
       </div>`;
     })
@@ -178,8 +163,8 @@ function renderState() {
     ["Chaos", d.chaos_max_hit, "var(--chaos)"],
   ]
     .map(
-      ([lbl, val, col]) => `<div class="mh-pill">
-        <div class="m-lbl" style="color:${col}">${lbl}</div>
+      ([lbl, val, col]) => `<div class="mh-pill" style="--element:${col}">
+        <div class="m-lbl">${lbl}</div>
         <div class="m-val">${fmtNum(val)}</div>
       </div>`
     )
@@ -215,6 +200,11 @@ function renderState() {
 }
 
 /* ======================== SKILLS TAB ======================== */
+// PoB grantedEffect.color uses 1 for strength, 2 for dexterity and 3 for intelligence.
+function gemClass(gem) {
+  return ["", "gem-str", "gem-dex", "gem-int"][gem?.gem_color] || "gem-neutral";
+}
+
 function renderSkills(skills) {
   const el = $("skillsList");
   el.innerHTML = "";
@@ -225,8 +215,8 @@ function renderSkills(skills) {
     card.className = `skill-card ${g.is_main ? "is-main" : ""}`;
     card.innerHTML = `
       <div class="skill-card-head">
-        <div>
-          <span class="skill-title">#${g.index} ${escapeHTML(title)}</span>
+        <div class="gem-label ${gemClass(active)}">
+          ${studioArt(title, "gem")}<span class="skill-title">#${g.index} ${escapeHTML(title)}</span>
           ${g.slot ? `<span class="muted small"> • ${escapeHTML(g.slot)}</span>` : ""}
           ${g.source ? `<span class="muted small"> (${escapeHTML(g.source)})</span>` : ""}
         </div>
@@ -238,8 +228,8 @@ function renderSkills(skills) {
       <div class="gem-chips">
         ${g.gems
           .map(
-            (gem) => `<span class="gem-chip ${gem.is_support ? "support-gem" : "active-gem"}">
-              ${escapeHTML(gem.name || gem.skill_id)} <span class="muted">${escapeHTML(gem.level)}/${escapeHTML(gem.quality)}%</span>
+            (gem) => `<span class="gem-chip ${gemClass(gem)} ${gem.is_support ? "support-gem" : "active-gem"}">
+              ${studioArt(gem.name || gem.skill_id, "gem")} ${escapeHTML(gem.name || gem.skill_id)} <span class="muted">${escapeHTML(gem.level)}/${escapeHTML(gem.quality)}%</span>
             </span>`
           )
           .join("")}
@@ -273,7 +263,7 @@ function renderSkills(skills) {
           .map(
             (s) => `<div class="sup-row">
               <div>
-                <strong>${escapeHTML(s.name)}</strong>
+                <strong class="gem-label ${gemClass(s)}">${escapeHTML(s.name)}</strong>
                 <div class="small muted">Base ${fmtNum(s.base_val, 1)} → ${fmtNum(s.new_val, 1)}</div>
               </div>
               <div style="display:flex;align-items:center;gap:8px">
@@ -339,7 +329,7 @@ function renderGearSlotBox(slotName, displayLabel, areaClass, itemBySlot) {
         <span class="gs-slot">${escapeHTML(displayLabel)}</span>
         ${it.corrupted ? `<span style="color:#e05252;font-size:9px;font-weight:700">CORR</span>` : ""}
       </div>
-      <div class="gs-name">${escapeHTML(shortName)}</div>
+      ${studioArt(it.base_name, slotName, shortName)}<div class="gs-name">${escapeHTML(shortName)}</div>
       ${it.base_name && it.base_name !== shortName ? `<div class="gs-base">${escapeHTML(it.base_name)}</div>` : ""}
     </div>
     <div>
@@ -354,7 +344,7 @@ function renderItemInspector(itemBySlot) {
   const it = itemBySlot.get(state.selectedSlot);
   if (!it) {
     el.className = "inspector-card";
-    el.innerHTML = `<div class="insp-header"><div class="insp-slot-tag">${escapeHTML(state.selectedSlot)}</div><div class="insp-base">Empty Slot</div></div>
+    el.innerHTML = `<div class="insp-header">${studioArt(it?.base_name, state.selectedSlot, it?.title)}<div class="insp-slot-tag">${escapeHTML(state.selectedSlot)}</div><div class="insp-base">Empty Slot</div></div>
       <div class="muted small" style="text-align:center">Paste an item below to equip or compare into ${escapeHTML(state.selectedSlot)}.</div>`;
     return;
   }
@@ -391,7 +381,7 @@ function renderItemInspector(itemBySlot) {
 
   el.className = `inspector-card rarity-${it.rarity || "NORMAL"}`;
   el.innerHTML = `
-    <div class="insp-header">
+    <div class="insp-header">${studioArt(it?.base_name, state.selectedSlot, it?.title)}
       <div class="insp-slot-tag">${escapeHTML(it.slot)} • ${escapeHTML(it.rarity || "NORMAL")}${it.corrupted ? " • CORRUPTED" : ""}</div>
       <div class="insp-title">${escapeHTML(it.title || it.name.split(",")[0])}</div>
       ${it.base_name ? `<div class="insp-base">${escapeHTML(it.base_name)}</div>` : ""}
@@ -400,10 +390,11 @@ function renderItemInspector(itemBySlot) {
     ${runesBlock}
     <div class="insp-mods">${modsHtml || '<span class="muted">No modifiers</span>'}</div>
     <div class="insp-actions">
-      <button class="btn btn-sm" id="btnCopyItemRaw">Copy Item Text</button>
+      <button class="btn btn-sm" id="craftThis">Plan craft</button><button class="btn btn-sm" id="btnCopyItemRaw">Copy Item Text</button>
       <button class="btn btn-sm btn-gold" id="btnTargetCompareSlot">Compare Against Slot</button>
     </div>
   `;
+  $("craftThis").onclick = () => openCraft(it);
   $("btnCopyItemRaw").onclick = async () => {
     await navigator.clipboard.writeText(it.raw || "");
     toast(`Copied ${it.name} text!`);
@@ -544,7 +535,7 @@ function stars(n, max = 5, ch = "★") {
 
 function getEffectiveStrat(s) {
   const mph = Number(state.farmMphOverrides[s.id] ?? s.maps_per_hour ?? s.default_maps_per_hour ?? 12);
-  const divHr = s.net_profit_div * mph;
+  const divHr = s.net_profit_div == null ? null : s.net_profit_div * mph;
   return { ...s, mph, div_per_hour: divHr };
 }
 
@@ -574,6 +565,13 @@ async function triggerFarmingRefresh(includeTrade2 = false) {
   } catch (e) {
     toast(e.message, true);
   }
+}
+
+function profitClass(net) {
+  if (net == null) return "unpriced";
+  if (net > 0) return "profitable";
+  if (net < 0) return "loss";
+  return "break-even";
 }
 
 function renderFarming() {
@@ -621,6 +619,7 @@ function renderFarming() {
   const strats = (data.strategies || []).map(getEffectiveStrat);
   const sortBy = state.farmSort || "div_hr";
   strats.sort((a, b) => {
+    if (a.div_per_hour == null || b.div_per_hour == null) return Number(a.div_per_hour == null) - Number(b.div_per_hour == null);
     if (sortBy === "build_fit") return ((b.build_fit?.score || 0) - (a.build_fit?.score || 0)) || (b.div_per_hour - a.div_per_hour);
     if (sortBy === "net_map") return b.net_profit_div - a.net_profit_div;
     if (sortBy === "trend") return (b.market_trend_7d || 0) - (a.market_trend_7d || 0);
@@ -632,13 +631,15 @@ function renderFarming() {
     state.selectedStratId = strats[0]?.id || null;
   }
 
+  const bestHourly = Math.max(0, ...strats.map(s => s.div_per_hour));
   const listEl = $("farmList");
   listEl.innerHTML = strats
     .map((s, i) => {
       const fit = s.build_fit || { grade: "—", score: 0 };
       const sel = s.id === state.selectedStratId ? "selected" : "";
-      const netCls = s.net_profit_div >= 0 ? "delta-pos" : "delta-neg";
-      return `<div class="farm-card ${sel}" data-stratid="${s.id}">
+      const estimated = [...(s.inputs || []), ...(s.outputs || [])].some(row => /fallback|estimate/i.test(row.source));
+      const best = s.div_per_hour > 0 && s.div_per_hour === bestHourly;
+      return `<div class="farm-card ${sel} ${profitClass(s.net_profit_div)}" data-stratid="${s.id}">
         <div class="fc-top">
           <div>
             <div><span class="fc-rank">#${i + 1}</span><span class="fc-name">${escapeHTML(s.name)}</span></div>
@@ -653,14 +654,14 @@ function renderFarming() {
             </div>
           </div>
           <div class="fc-divhr">
-            <div class="fc-divhr-val">${s.div_per_hour.toFixed(1)} div/hr</div>
-            <div class="fc-divhr-sub">@ ${s.mph} maps/hr</div>
+            <div class="fc-divhr-val">${s.div_per_hour == null ? "Missing prices" : s.div_per_hour.toFixed(1)+" div/hr"}</div>
+            <div class="fc-divhr-sub">${best ? "Top div/hr · " : ""}${estimated ? "Est. · " : ""} ${s.mph} maps/hr</div>
           </div>
         </div>
         <div class="fc-metrics">
           <div>
             <div class="fc-m-lbl">Net / Map</div>
-            <div class="fc-m-val ${netCls}">${s.net_profit_div >= 0 ? "+" : ""}${fmtDiv(s.net_profit_div, rates.div_to_exalt)}</div>
+            <div class="fc-m-val net-value">${s.net_profit_div > 0 ? "+" : ""}${s.net_profit_div == null ? "—" : fmtDiv(s.net_profit_div, rates.div_to_exalt)}</div>
           </div>
           <div>
             <div class="fc-m-lbl">Cost / Map</div>
@@ -709,9 +710,9 @@ function renderStratDetail(s, rates) {
         </div>
       </td>
       <td class="num">${r.qty_per_map}</td>
-      <td class="num">${fmtDiv(r.unit_div, rates.div_to_exalt)}</td>
+      <td class="num">${r.source === "Missing" ? "—" : fmtDiv(r.unit_div, rates.div_to_exalt)}</td>
       <td class="num">${fmtTrend(r.trend_7d)}</td>
-      <td class="num"><strong>${fmtDiv(r.per_map_div, rates.div_to_exalt)}</strong></td>
+      <td class="num"><strong>${r.source === "Missing" ? "—" : fmtDiv(r.per_map_div, rates.div_to_exalt)}</strong></td>
     </tr>`;
   };
 
@@ -727,18 +728,19 @@ function renderStratDetail(s, rates) {
       </div>
     </div>
 
-    <div class="fd-kpi-row">
+    ${s.missing_prices?.length ? `<p class="delta-neg">Missing prices · ${escapeHTML(s.missing_prices.join(", "))}</p>` : ""}
+    <div class="fd-kpi-row ${profitClass(s.net_profit_div)}">
       <div class="fd-kpi">
         <div class="k-lbl">Est. Profit / Hr</div>
-        <div class="k-val" style="color:var(--gold)">${s.div_per_hour.toFixed(2)} div</div>
+        <div class="k-val net-value">${s.div_per_hour == null ? "Unavailable" : s.div_per_hour.toFixed(2)+" div"}</div>
       </div>
       <div class="fd-kpi">
         <div class="k-lbl">Net / Map</div>
-        <div class="k-val ${s.net_profit_div >= 0 ? "delta-pos" : "delta-neg"}">${s.net_profit_div >= 0 ? "+" : ""}${fmtDiv(s.net_profit_div, rates.div_to_exalt)}</div>
+        <div class="k-val net-value">${s.net_profit_div > 0 ? "+" : ""}${s.net_profit_div == null ? "—" : fmtDiv(s.net_profit_div, rates.div_to_exalt)}</div>
       </div>
       <div class="fd-kpi">
         <div class="k-lbl">ROI / 7d Trend</div>
-        <div class="k-val">${fmtNum(s.roi_pct, 0)}% • ${fmtTrend(s.market_trend_7d)}</div>
+        <div class="k-val">${s.roi_pct == null ? "—" : fmtNum(s.roi_pct, 0)+"%"} • ${fmtTrend(s.market_trend_7d)}</div>
       </div>
       <div class="fd-kpi">
         <div class="k-lbl">Build Fit</div>
@@ -860,6 +862,9 @@ function fitTree(allocatedOnly = true) {
   drawTree();
 }
 
+// PoB Data/Global.lua allocation modes, indexed from shared passives.
+const allocationColors = ["#eaeaea", "#dd0022", "#33ff77", "#40a0ff"];
+
 function drawTree() {
   const canvas = $("treeCanvas");
   if (!state.graph || !canvas.width) return;
@@ -868,7 +873,6 @@ function drawTree() {
 
   const q = state.searchQuery.trim().toLowerCase();
   const s = state.cam.scale;
-  const dark = isDarkMode();
 
   // Subtle circular medallion framing the centered Ascendancy wheel
   if (state.graph.ascCenterMeta) {
@@ -879,13 +883,13 @@ function drawTree() {
       ctx.save();
       ctx.beginPath();
       ctx.arc(center.x, center.y, rr, 0, Math.PI * 2);
-      ctx.fillStyle = dark ? "#141412" : "#efefe9";
+      ctx.fillStyle = "#101010";
       ctx.fill();
       ctx.lineWidth = 1;
-      ctx.strokeStyle = dark ? "#3f3f3a" : "#b8b8b0";
+      ctx.strokeStyle = "#383838";
       ctx.stroke();
       if (rr > 34) {
-        ctx.fillStyle = dark ? "#8e8e88" : "#6e6e6a";
+        ctx.fillStyle = "#aaaaaa";
         ctx.font = `700 ${Math.max(8, Math.min(11, Math.round(rr * 0.14)))}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
@@ -910,10 +914,10 @@ function drawTree() {
     ) continue;
 
     if (a.alloc && b.alloc) {
-      ctx.strokeStyle = (a.ws || b.ws) ? (dark ? "#43d1be" : "#147a72") : (dark ? "#e8c468" : "#111111");
+      ctx.strokeStyle = allocationColors[a.ws || b.ws] || allocationColors[0];
       ctx.lineWidth = Math.max(2, s * 44);
     } else {
-      ctx.strokeStyle = dark ? "#2e2e2a" : "#d2d2cc";
+      ctx.strokeStyle = "#303030";
       ctx.lineWidth = Math.max(0.8, s * 16);
     }
     ctx.beginPath();
@@ -949,35 +953,35 @@ function drawTree() {
     }
 
     if (n.alloc) {
-      ctx.fillStyle = n.ws ? (dark ? "#43d1be" : "#147a72") : n.t === "K" ? (dark ? "#ef7d48" : "#b8441e") : (dark ? "#e8c468" : "#111111");
+      ctx.fillStyle = allocationColors[n.ws] || allocationColors[0];
     } else if (heat) {
-      ctx.fillStyle = dark ? "#49d17d" : "#1a7a42";
+      ctx.fillStyle = "#ff764a";
     } else if (n.t === "K") {
-      ctx.fillStyle = dark ? "#3b2218" : "#f2dfd7";
+      ctx.fillStyle = "#33190f";
     } else if (n.t === "N") {
-      ctx.fillStyle = dark ? "#2a2a26" : "#e6e6e1";
+      ctx.fillStyle = "#232323";
     } else if (n.t === "J") {
-      ctx.fillStyle = dark ? "#193030" : "#dcebe9";
+      ctx.fillStyle = "#303030";
     } else {
-      ctx.fillStyle = dark ? "#1a1a18" : "#f6f6f3";
+      ctx.fillStyle = "#171717";
     }
     ctx.fill();
 
     ctx.lineWidth = n.alloc ? Math.max(1.4, r * 0.2) : 1;
     ctx.strokeStyle = n.alloc
-      ? (dark ? "#fff0c2" : "#9c6615")
+      ? ("#ffffff")
       : n.t === "K"
-        ? (dark ? "#ef7d48" : "#b8441e")
+        ? ("#ff5827")
         : n.t === "N"
-          ? (dark ? "#8c8c84" : "#555552")
-          : (dark ? "#4a4a44" : "#a8a8a2");
+          ? ("#999999")
+          : ("#535353");
     ctx.stroke();
 
     if (matched || heat || (state.hoveredNode && state.hoveredNode.id === n.id)) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = matched ? (dark ? "#5ca2eb" : "#1d5fa8") : heat ? (dark ? "#49d17d" : "#1a7a42") : (dark ? "#ffffff" : "#111111");
+      ctx.strokeStyle = matched ? ("#ff3b00") : heat ? ("#ff764a") : ("#ffffff");
       ctx.stroke();
     }
   }
@@ -1397,9 +1401,6 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) { toast(e.message, true); }
   };
 
-  if ($("btnTheme")) {
-    $("btnTheme").textContent = isDarkMode() ? "Light" : "Dark";
-    $("btnTheme").onclick = toggleTheme;
-  }
+
   setupStudio();
 });

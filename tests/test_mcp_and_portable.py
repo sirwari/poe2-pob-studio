@@ -33,13 +33,14 @@ class McpAndPortableTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def test_mcp_server_lazy_and_32_tools(self):
+    def test_mcp_server_lazy_and_33_tools(self):
         # Importing mcp_server must not instantiate PoBEngine eagerly
         self.assertIsNone(mcp_server._engine_instance)
         tools = mcp_server.mcp._tool_manager.list_tools()
         names = {t.name for t in tools}
-        self.assertEqual(len(names), 32, f"Expected 32 tools, got {len(names)}: {sorted(names)}")
+        self.assertEqual(len(names), 33, f"Expected 33 tools, got {len(names)}: {sorted(names)}")
         for expected in (
+            "pob_plan_craft",
             "pob_get_status",
             "pob_library_list",
             "pob_library_load",
@@ -52,7 +53,7 @@ class McpAndPortableTests(unittest.TestCase):
         ):
             self.assertIn(expected, names)
         runbook = mcp_server.pob_agent_runbook()
-        self.assertIn("Complete 32-Tool MCP Registry", runbook)
+        self.assertIn("Complete 33-Tool MCP Registry", runbook)
 
     def test_register_and_unregister_all_client_formats(self):
         # Pre-seed existing client directories & configs to verify non-destructive merge + backup

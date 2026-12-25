@@ -154,7 +154,7 @@ class WebTests(unittest.TestCase):
         with patch("poe2_pob_studio.library.os.replace", side_effect=fail_index):
             response = self.client.put("/api/library/" + item["id"], json={"save_current": True})
             self.assertIn("disk full", response.json()["error"])
-        self.assertEqual(len(list(self.root.iterdir())), 2)
+        self.assertEqual({p.name for p in self.root.iterdir()}, {"index.json", item["id"] + ".xml", "studio.sqlite"})
         self.assertEqual((self.root / (item["id"] + ".xml")).read_text(), build())
         self.assertEqual(json.loads((self.root / "index.json").read_text())[item["id"]], item)
 

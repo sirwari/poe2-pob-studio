@@ -547,7 +547,10 @@ class FarmingTracker:
                 basket_trend = round(trend_num / trend_den, 1) if trend_den > 0 else 0.0
                 fit = self._evaluate_build_fit(strat, stats, gear_iir)
 
+                missing = [row["name"] for row in in_rows + out_rows
+                           if row["source"] == "Missing" and row["qty_per_map"] > 0]
                 evaluated.append({
+                    "missing_prices": missing,
                     "id": sid,
                     "name": strat["name"],
                     "source": strat.get("source") or "Maxroll 1.0",
@@ -560,9 +563,9 @@ class FarmingTracker:
                     "default_maps_per_hour": strat.get("default_maps_per_hour") or 12,
                     "input_cost_div": round(in_cost, 3),
                     "gross_output_div": round(gross_out, 3),
-                    "net_profit_div": round(net_map, 3),
-                    "div_per_hour": round(div_hr, 2),
-                    "roi_pct": round(roi_pct, 0),
+                    "net_profit_div": None if missing else round(net_map, 3),
+                    "div_per_hour": None if missing else round(div_hr, 2),
+                    "roi_pct": None if missing else round(roi_pct, 0),
                     "market_trend_7d": basket_trend,
                     "build_fit": fit,
                     "setup": strat.get("setup") or {},
@@ -571,7 +574,7 @@ class FarmingTracker:
                     "outputs": out_rows,
                 })
 
-            evaluated.sort(key=lambda x: x["div_per_hour"], reverse=True)
+            evaluated.sort(key=lambda x: (not x["missing_prices"], x["div_per_hour"] or 0), reverse=True)
 
             # Top market movers across tracked farming drops
             all_ninja = ninja.get("prices") or {}

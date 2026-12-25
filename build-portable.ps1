@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [switch]$SingleFileExe,
-    [switch]$SkipZip
+    [switch]$SkipZip,
+    [ValidateSet("PoE2-PoB-Studio-Portable", "PoE2-PoB-Studio-Workspace")]
+    [string]$OutputName = "PoE2-PoB-Studio-Portable"
 )
 
 $ErrorActionPreference = "Stop"
@@ -107,7 +109,7 @@ try {
 }
 
 New-Item -ItemType Directory -Force -Path $OutRoot | Out-Null
-$PortableDir = Join-Path $OutRoot "PoE2-PoB-Studio-Portable"
+$PortableDir = Join-Path $OutRoot $OutputName
 $UnpackedSrc = Join-Path $DesktopDir "dist\win-unpacked"
 
 if (Test-Path $UnpackedSrc) {
@@ -116,7 +118,7 @@ if (Test-Path $UnpackedSrc) {
     Copy-Item -Force (Join-Path $RootDir "docs\MCP_AGENT_RUNBOOK.md") (Join-Path $PortableDir "MCP_AGENT_RUNBOOK.md")
 
     if (-not $SkipZip) {
-        $ZipPath = Join-Path $OutRoot "PoE2-PoB-Studio-Portable-win64.zip"
+        $ZipPath = Join-Path $OutRoot "$OutputName-win64.zip"
         if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
         Write-Host "==> Creating shareable archive: $ZipPath"
         Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -140,6 +142,6 @@ Write-Host "=========================================================="
 Write-Host " Portable App Build Complete!"
 Write-Host " Launch directly : $PortableDir\PoE2 PoB Studio.exe"
 if (-not $SkipZip) {
-    Write-Host " Share with friend: $OutRoot\PoE2-PoB-Studio-Portable-win64.zip"
+    Write-Host " Share with friend: $ZipPath"
 }
 Write-Host "=========================================================="

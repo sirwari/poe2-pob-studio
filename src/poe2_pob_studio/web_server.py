@@ -43,6 +43,8 @@ class Studio:
     """One local session. Serialize whole operations, including temporary comparison loads."""
 
     def __init__(self, engine=None):
+        self.hosted = False
+        self.icons = {}
         self._engine = engine
         self._farming = None
         self.history = History()
@@ -66,10 +68,16 @@ class Studio:
     def load(self, name, **payload):
         method = "load_build_xml" if "xml" in payload else "import_character_json"
         original = self.engine.call("export_build_xml")
+        old_history = self.history
+        self.history = History()
         try:
             self.engine.call(method, {"name": name, **payload})
+            from .upgrades import artwork
+            self.icons.update(artwork(payload.get("character_json", {})))
             self.history.baseline(self.engine, name)
+            self.library.checkpoint(self.history.snapshots[self.history.cursor])
         except Exception:
+            self.history = old_history
             self.engine.call("load_build_xml", {"xml": original["xml"], "name": original.get("build_name")})
             raise
 
@@ -113,7 +121,9 @@ def api_state(studio, request, body):
         "items": engine.call("get_items", {"include_unequipped": True}),
         "skills": engine.call("get_skills"),
         "config": engine.call("get_config"),
-        "auth": oauth_manager.status(),
+        "icons": studio.icons,
+        "hosted": studio.hosted,
+        "auth": {} if studio.hosted else oauth_manager.status(),
     }
 
 
@@ -128,7 +138,17 @@ def edit(method, result_key):
     @endpoint
     def action(studio, request, body):
         engine = studio.engine
-        result, stats = studio.history.edit(engine, method, body)
+        history = studio.history
+        if not history.snapshots:
+            history.baseline(engine, "Initial")
+        previous = history.snapshots[:], history.cursor
+        result, stats = history.edit(engine, method, body)
+        try:
+            studio.library.checkpoint(history.snapshots[history.cursor])
+        except Exception:
+            history.snapshots, history.cursor = previous
+            history.snapshots[history.cursor].restore(engine)
+            raise
         response = {"stats": stats}
         if result_key:
             response[result_key] = result
@@ -151,7 +171,13 @@ def api_history(studio, request, body):
                    "reset": 0, "jump": body.get("index")}
         if action not in indexes:
             raise ValueError("Unknown history action")
+        previous = history.cursor
         history.move(studio.engine, indexes[action])
+        try:
+            studio.library.checkpoint(history.snapshots[history.cursor])
+        except Exception:
+            history.move(studio.engine, previous)
+            raise
     return history.public()
 
 
@@ -193,6 +219,21 @@ def api_build_import(studio, request, body):
     xml, info = resolve(body)
     studio.load(info["name"], xml=xml)
     return {"ok": True}
+
+
+@endpoint
+def api_craft(studio, request, body):
+    from .craft import catalogue, pool, plan, COSTS, essences
+    if body.pop("dropped", False):
+        from .appraisal import appraise
+        return appraise(**body)
+    if "item_text" in body:
+        return plan(**body)
+    base = body.get("base", "Ruby Ring")
+    return {"bases": sorted(catalogue()[0]), "mods": pool(base, int(body.get("level", 82))),
+            "essences": essences(base, int(body.get("level", 82))),
+            "prices": {**COSTS, "Alchemy":1, "Annul":1, "Fracture":1,
+                       "Essence":1, "Chaos":1, "Desecrate":1, "Corrupt":1}}
 
 
 @endpoint
@@ -279,11 +320,21 @@ def api_farming_refresh(studio, request, body):
     return JSONResponse(result, headers={"Access-Control-Allow-Origin": "*"})
 
 
+async def api_optimize(request):
+    from .resale import optimize
+    try:
+        body = await request.json()
+        return JSONResponse(await run_in_threadpool(optimize, **body))
+    except Exception as exc:
+        return _err(exc)
+
+
 async def api_health(request: Request) -> JSONResponse:
     studio = request.app.state.studio
     return JSONResponse({
         "ok": True,
         "service": "poe2-pob-studio",
+        "workspace_version": 1,
         "frozen": is_frozen_bundle(),
         "engine_warm": studio._engine is not None,
     })
@@ -321,9 +372,32 @@ async def http_error(request, exc):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
 
+@endpoint
+def api_workspace(studio, request, body):
+    from .workspace import records
+    return records(studio, body)
+
+
+@endpoint
+def api_sync(studio, request, body):
+    from .workspace import synchronize
+    return synchronize(studio, body)
+
+
+@endpoint
+def api_upgrades(studio, request, body):
+    from .upgrades import find_upgrades
+    result = find_upgrades(studio.engine, **body)
+    studio.icons.update(result["icons"])
+    return result
+
+
 def create_app(engine=None):
     application = Starlette(exception_handlers={HTTPException: http_error}, routes=[
         Route("/", index),
+        Route("/api/upgrades", api_upgrades, methods=["POST"]),
+        Route("/api/workspace", api_workspace, methods=["POST"]),
+        Route("/api/sync", api_sync, methods=["POST"]),
         Route("/api/state", api_state),
         Route("/api/tree/graph", engine_action("get_tree_graph")),
         Route("/api/tree/modify", edit("modify_tree", "result"), methods=["POST"]),
@@ -332,6 +406,8 @@ def create_app(engine=None):
         Route("/api/build/import", api_build_import, methods=["POST"]),
         Route("/api/build/inspect", api_build_inspect, methods=["POST"]),
         Route("/api/build/export", api_build_export),
+        Route("/api/craft/optimize", api_optimize, methods=["POST"]),
+        Route("/api/craft", api_craft, methods=["POST"]),
         Route("/api/compare", api_compare, methods=["POST"]),
         Route("/api/library", api_library, methods=["GET", "POST"]),
         Route("/api/library/{key}", api_library, methods=["PUT", "DELETE"]),
@@ -372,7 +448,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--port", type=int, default=int(os.environ.get("POB_WEB_PORT", "8787")))
     parser.add_argument("--load", help="Optional path to a PoB .xml build file to preload")
     parser.add_argument("--character", help="Optional PoE2 character name to import on startup (requires OAuth)")
+    parser.add_argument("--hosted", action="store_true", help="Isolated authenticated accounts from POB_STUDIO_USERS")
     args = parser.parse_args(argv)
+    if args.hosted:
+        from .hosting import hosted_app
+        uvicorn.run(hosted_app(), host=args.host, port=args.port, log_level="warning")
+        return
 
     # Pre-warm engine and optionally load a build
     studio = app.state.studio

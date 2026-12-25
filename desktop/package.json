@@ -1,7 +1,7 @@
 {
   "name": "poe2-pob-studio-desktop",
   "version": "0.1.0",
-  "description": "Portable zero-install desktop app for PoE2 PoB Studio (Headless Path of Building PoE2 + 32-tool MCP Server)",
+  "description": "Portable zero-install desktop app for PoE2 PoB Studio (Headless Path of Building PoE2 + 33-tool MCP Server)",
   "productName": "PoE2 PoB Studio",
   "author": "PoE2 PoB Studio",
   "main": "main.js",

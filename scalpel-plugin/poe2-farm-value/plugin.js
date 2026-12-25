@@ -1394,6 +1394,7 @@ function mountPluginView(ctx, container) {
       });
       outputs.sort((a, b) => b.per_map_div - a.per_map_div);
 
+      const missing = [...inputs,...outputs].some(row => row.source_lbl === "Missing" && row.qty_per_map > 0);
       const netMap = grossOut - inCost;
       const divHr = netMap * mph;
       const roiPct = inCost > 0.0001 ? (netMap / inCost) * 100 : 0;
@@ -1404,6 +1405,7 @@ function mountPluginView(ctx, container) {
         maps_per_hour: mph,
         input_cost_div: inCost,
         gross_output_div: grossOut,
+        missing,
         net_profit_div: netMap,
         div_per_hour: divHr,
         roi_pct: roiPct,
@@ -1415,6 +1417,7 @@ function mountPluginView(ctx, container) {
     });
 
     evaluated.sort((a, b) => {
+      if (a.missing || b.missing) return Number(a.missing) - Number(b.missing);
       if (state.sortBy === "build_fit") {
         return (b.build_fit.score ?? -1) - (a.build_fit.score ?? -1) || b.div_per_hour - a.div_per_hour;
       }
@@ -1490,14 +1493,14 @@ function mountPluginView(ctx, container) {
                 <div class="pfv-meta">${esc(s.source)} • ${esc(s.category)} • Diff ${stars(s.difficulty)}</div>
               </div>
               <div class="pfv-divhr">
-                <div class="pfv-divhr-val">${s.div_per_hour.toFixed(1)} div/hr</div>
+                <div class="pfv-divhr-val">${s.missing ? "Missing prices" : s.div_per_hour.toFixed(1)+" div/hr"}</div>
                 <div class="pfv-dim" style="font-size:10.5px;">@ ${s.maps_per_hour} maps/hr</div>
               </div>
             </div>
             <div class="pfv-card-metrics">
               <div>
                 <div class="pfv-metric-lbl">Net / Map</div>
-                <div class="pfv-metric-val ${s.net_profit_div >= 0 ? "pfv-up" : "pfv-down"}">${fmtSignedDiv(s.net_profit_div)}</div>
+                <div class="pfv-metric-val ${s.net_profit_div >= 0 ? "pfv-up" : "pfv-down"}">${s.missing ? "—" : fmtSignedDiv(s.net_profit_div)}</div>
               </div>
               <div>
                 <div class="pfv-metric-lbl">Cost / Map</div>
@@ -1588,15 +1591,15 @@ function mountPluginView(ctx, container) {
         <div class="pfv-kpis">
           <div class="pfv-kpi">
             <div class="pfv-kpi-lbl">Est. Profit / Hr</div>
-            <div class="pfv-kpi-val" style="color:#f6d58c;">${selected.div_per_hour.toFixed(2)} div</div>
+            <div class="pfv-kpi-val" style="color:#f6d58c;">${selected.missing ? "Missing prices" : selected.div_per_hour.toFixed(2)+" div"}</div>
           </div>
           <div class="pfv-kpi">
             <div class="pfv-kpi-lbl">Net / Map</div>
-            <div class="pfv-kpi-val ${selected.net_profit_div >= 0 ? "pfv-up" : "pfv-down"}">${fmtSignedDiv(selected.net_profit_div)}</div>
+            <div class="pfv-kpi-val ${selected.net_profit_div >= 0 ? "pfv-up" : "pfv-down"}">${selected.missing ? "—" : fmtSignedDiv(selected.net_profit_div)}</div>
           </div>
           <div class="pfv-kpi">
             <div class="pfv-kpi-lbl">ROI / 7d Trend</div>
-            <div class="pfv-kpi-val">${Math.round(selected.roi_pct).toLocaleString()}% <span class="${trendCls}" style="font-size:11px;">${trendArrow}${Math.abs(selected.market_trend_7d).toFixed(1)}%</span></div>
+            <div class="pfv-kpi-val">${selected.missing ? "—" : Math.round(selected.roi_pct).toLocaleString()+"%"} <span class="${trendCls}" style="font-size:11px;">${trendArrow}${Math.abs(selected.market_trend_7d).toFixed(1)}%</span></div>
           </div>
           <div class="pfv-kpi">
             <div class="pfv-kpi-lbl">Build Fit</div>

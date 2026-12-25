@@ -99,6 +99,38 @@ def evaluate_poe2_gear(item_text: str, slot_name: str = "") -> str:
 
 
 @mcp.tool()
+def pob_plan_craft(item_text: str, base: str = "", level: int | None = None,
+                   budget: float | None = None, prices: dict[str, float] | None = None,
+                   dropped: bool = False, sell_ex: float | None = None,
+                   routes: list[dict[str, Any]] | None = None,
+                   optimize_drop: bool = False, league: str = "", targets: list[str] | None = None,
+                   depth: int = 3, observations: dict[str, int] | None = None,
+                   miss_penalty_pct: float = 0) -> dict:
+    """Set optimize_drop=True for automatic Trade2 comparable pricing and up to three
+    adaptive orb uses. Pass league, full English clipboard text, budget in Ex and optional
+    targets (up to three group names). Optional observations are independent counts per
+    eligible tier ID from the same pool. Report pricing coverage and odds limitations.
+    For sell versus upgrade set dropped=True and pass the full English item text.
+    First inspect candidates. Then supply current league comparable sale value sell_ex and
+    routes with action, target (candidate group), cost (Ex), chance (0-100 percent),
+    hit and miss (conditional mean resale values in Ex). Compare gains and downside.
+    Cite trade evidence and probability sources. Never invent missing inputs.
+    For a clean-base plan, transcribe a screenshot into English explicit affixes, highest priority first,
+    one per line. Supply exact base and item level. Flag unreadable rolls to the user.
+    Budget and optional Base, Transmute, Augment, Regal, Exalt prices are in Ex.
+    Report deferred and unmatched lines. Random steps are conditional, never guaranteed.
+    """
+    if optimize_drop:
+        from .resale import optimize
+        return optimize(item_text, league, budget, targets, depth, prices, observations, miss_penalty_pct)
+    if dropped:
+        from .appraisal import appraise
+        return appraise(item_text, sell_ex, routes, budget)
+    from .craft import plan
+    return plan(item_text, base, level, budget, prices)
+
+
+@mcp.tool()
 def pob_get_status() -> dict[str, Any]:
     """Get PoB-PoE2 engine version, passive tree version, and active build summary."""
     return _get_engine().call("get_status")
@@ -469,8 +501,13 @@ def pob_compare_item(
     unique_name: str | None = None,
     slot_name: str | None = None,
     stat: str | None = None,
+    search: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """What-if item comparison: compute exact DPS, EHP, Life, ES, Spirit, and resistance deltas."""
+    """Compare one item, or supply search with league, base, slot, budget in Ex and
+    optional metric, min_ehp, min_res, group and minimum to rank Trade2 upgrades."""
+    if search is not None:
+        from .upgrades import find_upgrades
+        return find_upgrades(_get_engine(), **search)
     return _get_engine().call(
         "compare_item",
         {

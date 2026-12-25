@@ -3,9 +3,13 @@ setlocal
 set "ROOT=%~dp0"
 
 :: 1. Prefer the built zero-install portable Electron executable if present
-if exist "%ROOT%dist-portable\PoE2-PoB-Studio-Portable\PoE2 PoB Studio.exe" (
-    start "" "%ROOT%dist-portable\PoE2-PoB-Studio-Portable\PoE2 PoB Studio.exe"
-    exit /b 0
+for /f "delims=" %%D in ('dir /b /ad /o-d "%ROOT%dist-portable\PoE2-PoB-Studio-*" 2^>nul') do (
+    for %%N in (PoE2-PoB-Studio-Workspace PoE2-PoB-Studio-Portable) do (
+        if /i "%%D"=="%%N" if exist "%ROOT%dist-portable\%%N\PoE2 PoB Studio.exe" (
+            start "" "%ROOT%dist-portable\%%N\PoE2 PoB Studio.exe"
+            exit /b 0
+        )
+    )
 )
 
 :: 2. Otherwise launch directly via local Electron in desktop/
