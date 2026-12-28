@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
   "id": "poe2-farm-value",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "PoE2 Farm Value",
-  "description": "Live PoE2 farming strategy profitability + live Ctrl+C/Ctrl+D Tablet Scanner (Jackpot & Good Mods regex grading) using Scalpel prices + optional PoE2 PoB Studio sync",
+  "description": "Live PoE2 farming strategy profitability + Adaptive Ctrl+C/Ctrl+D Tablet Scanner, Mod Value Book, Auto-Regex Sync & Live Crafting Advisor",
   "author": "sirwari",
   "homepage": "https://github.com/sirwari/poe2-pob-studio",
   "scalpelMinVersion": ">=0.9.13-rc3",
