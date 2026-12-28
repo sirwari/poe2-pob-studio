@@ -1328,6 +1328,119 @@ const STYLES = `
   border-color: rgba(248, 113, 113, 0.45);
   background: rgba(248, 113, 113, 0.08);
 }
+.pfv-cmd-banner {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(96, 165, 250, 0.55);
+  background: rgba(15, 23, 42, 0.78);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.pfv-cmd-banner.tone-sell {
+  border-color: rgba(250, 204, 21, 0.85);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(217, 119, 6, 0.1));
+}
+.pfv-cmd-banner.tone-craft {
+  border-color: rgba(74, 222, 128, 0.75);
+  background: linear-gradient(135deg, rgba(74, 222, 128, 0.16), rgba(16, 185, 129, 0.07));
+}
+.pfv-cmd-banner.tone-reforge {
+  border-color: rgba(248, 113, 113, 0.7);
+  background: linear-gradient(135deg, rgba(248, 113, 113, 0.15), rgba(185, 28, 28, 0.07));
+}
+.pfv-cmd-big {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+.pfv-cmd-banner.tone-sell .pfv-cmd-big { color: #fde047; }
+.pfv-cmd-banner.tone-craft .pfv-cmd-big { color: #86efac; }
+.pfv-cmd-banner.tone-reforge .pfv-cmd-big { color: #fca5a5; }
+
+.pfv-slot-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 8px;
+}
+.pfv-slot-pill {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 4px 5px;
+  border-radius: 5px;
+  font-family: var(--font-mono, monospace);
+  border: 1px solid var(--border, #252f42);
+  background: rgba(0,0,0,0.28);
+  color: var(--text-dim, #97a5bd);
+}
+.pfv-slot-pill.slot-jp {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+}
+.pfv-slot-pill.slot-gd {
+  border-color: rgba(74, 222, 128, 0.6);
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+.pfv-slot-pill.slot-dead {
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.08);
+  color: #94a3b8;
+}
+.pfv-slot-pill.slot-open {
+  border: 1px dashed rgba(96, 165, 250, 0.65);
+  background: rgba(96, 165, 250, 0.07);
+  color: #93c5fd;
+}
+
+.pfv-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+.pfv-step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(0,0,0,0.2);
+  border: 1px solid rgba(255,255,255,0.06);
+  font-size: 11.5px;
+}
+.pfv-step-row.step-now {
+  border-color: rgba(212, 168, 83, 0.65);
+  background: rgba(212, 168, 83, 0.11);
+  color: #fef3c7;
+  font-weight: 600;
+}
+.pfv-step-row.step-warn {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.08);
+  color: #fecaca;
+}
+.pfv-step-num {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.08);
+  margin-right: 6px;
+}
+.pfv-step-row.step-now .pfv-step-num {
+  background: rgba(212, 168, 83, 0.32);
+  color: #fde047;
+}
 .pfv-learn-bar {
   margin-top: 9px;
   padding: 7px 9px;
@@ -1763,152 +1876,286 @@ function getOrbPrices(scalpelIndex, studioData) {
 function recommendTabletCraft(scan, orbPrices, baseFloorDiv, divToEx) {
   const floor = Number(baseFloorDiv || 0.05);
   const modCount = (scan.mods || []).length;
+  const openSlots = Math.max(0, 4 - modCount);
   const rarity = String(scan.rarity || "").toLowerCase();
   const isHighBase = floor >= 0.075; // Breach/Temple/Irradiated/Ritual/Delirium
   const isUltraBase = floor >= 0.45; // Delirium (~0.88d)
   const f = (d) => fmtDiv(d, divToEx);
 
   if (scan.corrupted) {
+    const good = scan.jackpotHits > 0 || scan.goodHits >= 2;
     return {
-      action: scan.jackpotHits > 0 || scan.goodHits >= 2 ? "Corrupted Hit — Price Check (Ctrl+D) & Sell" : "Corrupted — Run or Vendor",
+      command: good ? "SELL IT!" : "RUN OR VENDOR",
+      action: good ? "Corrupted Hit — Price Check (Ctrl+D) & List" : "Corrupted — Cannot Craft Further",
       costText: "0",
-      tone: scan.jackpotHits > 0 || scan.goodHits >= 2 ? "sell" : "reforge",
-      reason: "Corrupted tablets cannot be modified further.",
-    };
-  }
-  if (rarity === "unique") {
-    return {
-      action: "Unique Tablet — Price Check (Ctrl+D)",
-      costText: "0",
-      tone: "sell",
-      reason: "Unique tablets are priced by roll & uses remaining.",
+      totalFinishText: "0",
+      openSlots: 0,
+      tone: good ? "sell" : "reforge",
+      reason: "Corrupted tablets cannot be modified.",
+      steps: good
+        ? [
+            { tag: "NOW", text: "Press Ctrl+D to price-check & list for sale", cost: "0", kind: "now" },
+            { tag: "TIP", text: "Log the Ctrl+D price above so Mod Book learns its value", cost: "", kind: "info" },
+          ]
+        : [{ tag: "NOW", text: "Run in filler maps or vendor (cannot craft or reforge)", cost: "0", kind: "now" }],
     };
   }
 
-  // 0-mod Normal tablet
+  if (rarity === "unique") {
+    return {
+      command: "PRICE CHECK",
+      action: "Unique Tablet — Price Check (Ctrl+D)",
+      costText: "0",
+      totalFinishText: "0",
+      openSlots: 0,
+      tone: "sell",
+      reason: "Unique tablets are priced by roll & uses remaining.",
+      steps: [{ tag: "NOW", text: "Press Ctrl+D to check live Unique listing prices", cost: "0", kind: "now" }],
+    };
+  }
+
+  // 0-mod Normal tablet (4 open slots)
   if (rarity === "normal" || modCount === 0) {
     const c = orbPrices.alchemy;
     return {
-      action: `Slam Orb of Alchemy → 4-mod Rare`,
+      command: "SLAM ALCH",
+      action: "Use Orb of Alchemy → instant 4-mod Rare",
       costText: f(c),
+      totalFinishText: f(c),
+      openSlots: 4,
       tone: "craft",
-      reason: `Cheaper & 4× faster than Transmute→Aug→Regal→Exalt (${f(orbPrices.transmute + orbPrices.augment + orbPrices.regal + orbPrices.exalt)}). Jump straight to 4 rolls, then re-scan!`,
+      reason: `Half the cost & 4× faster than Transmute→Aug→Regal→Exalt (${f(orbPrices.transmute + orbPrices.augment + orbPrices.regal + orbPrices.exalt)}).`,
+      steps: [
+        { tag: "NOW", text: "Slam 1× Orb of Alchemy (fills all 4 slots immediately)", cost: f(c), kind: "now" },
+        { tag: "NEXT", text: "Press Ctrl+C again to instantly grade all 4 rolled mods", cost: "0", kind: "info" },
+      ],
     };
   }
 
-  // 1-mod Magic tablet
+  // 1-mod Magic tablet (3 open slots)
   if (rarity === "magic" && modCount === 1) {
     const fullCost = orbPrices.augment + orbPrices.regal + orbPrices.exalt;
     if (scan.jackpotHits > 0 || scan.goodHits > 0) {
       return {
-        action: `Augment → Regal → Exalt (Finish to 4 mods)`,
-        costText: f(fullCost),
+        command: "SLAM AUG",
+        action: `Keep going! Aug → Regal → Exalt (${openSlots} open slots)`,
+        costText: f(orbPrices.augment),
+        totalFinishText: f(fullCost),
+        openSlots,
         tone: "craft",
-        reason: `You already hit a valuable mod! Spending ${f(fullCost)} for 3 more rolls to pair a 2nd Good/Jackpot mod is massive +EV.`,
+        reason: `Already hit a ${scan.jackpotHits ? "JACKPOT" : "GOOD"} mod! Filling all 3 open slots for ${f(fullCost)} total can 5×–20× value.`,
+        steps: [
+          { tag: "NOW", text: "Slam 1× Orb of Augmentation (2nd Magic mod)", cost: f(orbPrices.augment), kind: "now" },
+          { tag: "STEP 2", text: "Slam 1× Regal Orb (upgrade to 3-mod Rare)", cost: f(orbPrices.regal), kind: "info" },
+          { tag: "STEP 3", text: "Slam 1× Exalted Orb (fill 4th slot)", cost: f(orbPrices.exalt), kind: "info" },
+          { tag: "DONE", text: "Press Ctrl+C → check final hits & SELL IT!", cost: "0", kind: "info" },
+        ],
       };
     }
     if (isHighBase) {
       return {
-        action: `Augment → Regal → Exalt (Rescue ${f(floor)} base)`,
-        costText: f(fullCost),
+        command: "SLAM AUG",
+        action: `Rescue ${f(floor)} base: Aug → Regal → Exalt`,
+        costText: f(orbPrices.augment),
+        totalFinishText: f(fullCost),
+        openSlots,
         tone: "craft",
-        reason: `Base is worth ${f(floor)} — spending ${f(fullCost)} for 3 fresh rolls beats burning 3 bases in Reforge.`,
+        reason: `High-value base (${f(floor)}). Spending ${f(fullCost)} for 3 fresh rolls beats destroying 3 bases in Reforge.`,
+        steps: [
+          { tag: "NOW", text: "Slam 1× Orb of Augmentation (roll slot 2)", cost: f(orbPrices.augment), kind: "now" },
+          { tag: "STEP 2", text: "Slam 1× Regal Orb (roll slot 3)", cost: f(orbPrices.regal), kind: "info" },
+          { tag: "STEP 3", text: "Slam 1× Exalted Orb (roll slot 4)", cost: f(orbPrices.exalt), kind: "info" },
+          { tag: "DONE", text: isUltraBase ? "If 0/4 hits → Chaos Roll (NEVER Reforge Delirium!)" : "If 0/4 hits → 3-to-1 Reforge Bench", cost: "0", kind: "info" },
+        ],
       };
     }
     return {
-      action: `Augment (${f(orbPrices.augment)}) → if miss, 3-to-1 Reforge`,
+      command: "SLAM AUG",
+      action: `Cheap check (${f(orbPrices.augment)}) → Reforge if miss`,
       costText: f(orbPrices.augment),
+      totalFinishText: f(orbPrices.augment),
+      openSlots,
       tone: "craft",
-      reason: `Cheap base (${f(floor)}). Check 1 cheap Augment roll; if 0/2 hits, toss straight into 3-to-1 Reforge.`,
+      reason: `Cheap base (${f(floor)}) with 0/1 hits. Spend 1 cheap Augment to fish; if 0/2, recycle via 3-to-1 Reforge.`,
+      steps: [
+        { tag: "NOW", text: "Slam 1× Orb of Augmentation (check 2nd mod)", cost: f(orbPrices.augment), kind: "now" },
+        { tag: "IF HIT", text: "Regal + Exalt to 4 mods & sell", cost: f(orbPrices.regal + orbPrices.exalt), kind: "info" },
+        { tag: "IF MISS", text: "Toss into 3-to-1 Reforge Bench (save Regals)", cost: "0", kind: "info" },
+      ],
     };
   }
 
-  // 2-mod Magic tablet
+  // 2-mod Magic tablet (2 open slots)
   if (rarity === "magic" || modCount === 2) {
     const cost = orbPrices.regal + orbPrices.exalt;
     if (scan.jackpotHits > 0 || scan.goodHits > 0) {
       return {
-        action: `Regal → Exalt (Finish to 4 mods)`,
-        costText: f(cost),
+        command: "SLAM REGAL",
+        action: `Finish hit! Regal → Exalt (${openSlots} open slots)`,
+        costText: f(orbPrices.regal),
+        totalFinishText: f(cost),
+        openSlots,
         tone: "craft",
-        reason: `Already has ${scan.jackpotHits ? "Jackpot" : "Good"} hit(s). Filling slots 3–4 for ${f(cost)} never hurts resale and can 5× the price!`,
+        reason: `Already has ${scan.jackpotHits ? "Jackpot" : "Good"} hit(s). Filling slots 3–4 for ${f(cost)} never hurts resale and can multiply price!`,
+        steps: [
+          { tag: "NOW", text: "Slam 1× Regal Orb (upgrade to 3-mod Rare)", cost: f(orbPrices.regal), kind: "now" },
+          { tag: "STEP 2", text: "Slam 1× Exalted Orb (fill final 4th slot)", cost: f(orbPrices.exalt), kind: "info" },
+          { tag: "DONE", text: "Press Ctrl+C → Price Check (Ctrl+D) & SELL IT!", cost: "0", kind: "info" },
+        ],
       };
     }
     if (isHighBase) {
       return {
-        action: `Regal → Exalt (Rescue ${f(floor)} base)`,
-        costText: f(cost),
+        command: "SLAM REGAL",
+        action: `Rescue ${f(floor)} base: Regal → Exalt`,
+        costText: f(orbPrices.regal),
+        totalFinishText: f(cost),
+        openSlots,
         tone: "craft",
-        reason: `Paying ${f(cost)} for 2 more chances on a ${f(floor)} base is strongly +EV before reforging.`,
+        reason: `0/2 so far, but base is worth ${f(floor)} — spending ${f(cost)} for 2 more rolls is still strongly +EV.`,
+        steps: [
+          { tag: "NOW", text: "Slam 1× Regal Orb (roll slot 3)", cost: f(orbPrices.regal), kind: "now" },
+          { tag: "STEP 2", text: "Slam 1× Exalted Orb (roll slot 4)", cost: f(orbPrices.exalt), kind: "info" },
+          { tag: "DONE", text: isUltraBase ? "If 0/4 hits → Chaos Roll (NEVER Reforge Delirium!)" : "If 0/4 hits → 3-to-1 Reforge Bench", cost: "0", kind: "info" },
+        ],
       };
     }
     return {
-      action: `3-to-1 Reforge Bench (same base type)`,
+      command: "3-TO-1 REFORGE",
+      action: "Stop crafting — recycle 3 together at Reforge Bench",
       costText: "0",
+      totalFinishText: "0",
+      openSlots,
       tone: "reforge",
-      reason: `0/2 hits on a cheap ${f(floor)} base — recycle 3 bricks into a fresh roll to save Regals & clicks.`,
+      reason: `0/2 hits on a cheap ${f(floor)} base — don't spend Regals/Exalts; Reforge 3 same-type tablets into a fresh roll.`,
+      steps: [
+        { tag: "NOW", text: `Dump into Reforge tab (combine 3× ${scan.tabletKind})`, cost: "0", kind: "now" },
+        { tag: "NEXT", text: "Re-scan the fresh reforged tablet with Ctrl+C", cost: "0", kind: "info" },
+      ],
     };
   }
 
-  // 3-mod Rare tablet
+  // 3-mod Rare tablet (1 open slot)
   if (modCount === 3) {
     const c = orbPrices.exalt;
     return {
-      action: `Slam 1 Exalted Orb (4th mod)`,
+      command: "SLAM EXALT",
+      action: `Fill final open slot (${f(c)} for 4th mod!)`,
       costText: f(c),
+      totalFinishText: f(c),
+      openSlots: 1,
       tone: "craft",
-      reason: `Always fill the 4th mod on 3-mod Rare tablets — ${f(c)} for an extra Jackpot/Good roll is mathematically free EV.`,
+      reason: `Always Exalt every 3-mod Rare tablet — ${f(c)} for a 4th chance at a Jackpot/Good synergy is pure +EV.`,
+      steps: [
+        { tag: "NOW", text: "Slam 1× Exalted Orb (fills 4th & final slot)", cost: f(c), kind: "now" },
+        {
+          tag: "NEXT",
+          text:
+            scan.jackpotHits > 0 || scan.goodHits > 0
+              ? "Press Ctrl+C → Price Check (Ctrl+D) & SELL IT! (Do NOT Vaal Jackpots)"
+              : isUltraBase
+              ? "If 4th mod misses → Chaos Roll (NEVER Reforge Delirium!)"
+              : "If 4th mod misses → 3-to-1 Reforge Bench",
+          cost: "0",
+          kind: "info",
+        },
+      ],
     };
   }
 
-  // 4-mod Rare tablet
+  // 4-mod Rare tablet (0 open slots — FULL)
   if (scan.jackpotHits > 0) {
     return {
-      action: `STOP & SELL — Price Check (Ctrl+D)! Do NOT Vaal`,
+      command: "SELL IT!",
+      action: `Jackpot 4-mod Rare (${scan.jackpotHits} Jackpot, ${scan.goodHits} Good) — DO NOT VAAL`,
       costText: "0",
+      totalFinishText: "0",
+      openSlots: 0,
       tone: "sell",
-      reason: `Completed 4-mod Jackpot hit (${scan.jackpotHits} Jackpot, ${scan.goodHits} Good). List uncorrupted to avoid bricking multi-div value.`,
+      reason: "All 4 slots are full with a Jackpot mod. Price-check uncorrupted so you don't brick multi-div value.",
+      steps: [
+        { tag: "NOW", text: "Press Ctrl+D to price-check & list for sale!", cost: "0", kind: "now" },
+        { tag: "WARN", text: "DO NOT VAAL — protect multi-div Jackpot value", cost: "", kind: "warn" },
+        { tag: "LEARN", text: "Click a price button above (e.g. 1d / 3d) to train Mod Book", cost: "", kind: "info" },
+      ],
     };
   }
   if (scan.goodHits >= 2) {
     return {
-      action: `SELL AS-IS — Price Check (Ctrl+D)`,
+      command: "SELL IT!",
+      action: `${scan.goodHits}× Good Mods stacked (4/4 full) — Price Check & List`,
       costText: "0",
+      totalFinishText: "0",
+      openSlots: 0,
       tone: "sell",
-      reason: `${scan.goodHits}× Good Mods stacked on a 4-mod Rare — strong resale value uncorrupted.`,
+      reason: "Strong multi-mod synergy on a completed 4-mod Rare — sells cleanly uncorrupted.",
+      steps: [
+        { tag: "NOW", text: "Press Ctrl+D to price-check & list for sale!", cost: "0", kind: "now" },
+        { tag: "LEARN", text: "Log the observed Ctrl+D price above to refine your Good/Jackpot regex", cost: "", kind: "info" },
+      ],
     };
   }
   if (scan.goodHits === 1) {
     if (isUltraBase) {
       return {
-        action: `Sell as-is or 1× Chaos Roll (${f(orbPrices.chaos)})`,
+        command: "SELL OR CHAOS",
+        action: `1 Good Mod on ${f(floor)} base — Sell above floor or Chaos-roll`,
         costText: f(orbPrices.chaos),
+        totalFinishText: f(orbPrices.chaos),
+        openSlots: 0,
         tone: "craft",
-        reason: `Ultra-expensive base (${f(floor)}) — NEVER 3-to-1 Reforge! Either sell at floor+ or Chaos-roll for a 2nd hit.`,
+        reason: `Expensive ${scan.tabletKind} base (${f(floor)}) — never 3-to-1 Reforge.`,
+        steps: [
+          { tag: "NOW", text: "Press Ctrl+D: if worth > base floor + 15c, SELL IT!", cost: "0", kind: "now" },
+          { tag: "ALT", text: `Otherwise slam 1× Chaos Orb (${f(orbPrices.chaos)}) to fish for 2+ hits`, cost: f(orbPrices.chaos), kind: "info" },
+          { tag: "WARN", text: `NEVER 3-to-1 Reforge ${scan.tabletKind} (destroys ${f(floor * 3)}!)`, cost: "", kind: "warn" },
+        ],
       };
     }
     return {
-      action: `Sell as-is (or optional Vaal gamble: ${f(orbPrices.vaal)})`,
+      command: "SELL IT!",
+      action: "1 Good Mod (4/4 full) — Sell for steady profit",
       costText: "0",
+      totalFinishText: "0",
+      openSlots: 0,
       tone: "sell",
-      reason: `Single Good Mod on 4-mod Rare. Sell for steady profit, or Vaal on cheap bases only if fishing for a lucky corrupt.`,
+      reason: "Completed 4-mod Rare with 1 Good Mod. List as-is, or optionally Vaal on cheap bases.",
+      steps: [
+        { tag: "NOW", text: "Press Ctrl+D and list for steady currency", cost: "0", kind: "now" },
+        { tag: "OPT", text: `Optional gamble: slam 1× Vaal Orb (${f(orbPrices.vaal)}) on cheap bases only`, cost: f(orbPrices.vaal), kind: "info" },
+      ],
     };
   }
 
   // 4-mod brick (0 hits)
   if (isUltraBase) {
     return {
-      action: `CHAOS ROLL (${f(orbPrices.chaos)}) — NEVER 3-to-1 Reforge!`,
+      command: "CHAOS ROLL",
+      action: `4-mod brick on ${f(floor)} base — NEVER 3-to-1 Reforge!`,
       costText: f(orbPrices.chaos),
+      totalFinishText: f(orbPrices.chaos),
+      openSlots: 0,
       tone: "craft",
-      reason: `Reforging 3× ${scan.tabletKind} destroys ${f(floor * 3)}! Chaos-rolling (${f(orbPrices.chaos)}) or selling bulk floor is massively better.`,
+      reason: `Reforging 3× ${scan.tabletKind} burns ${f(floor * 3)}! Chaos-rolling (${f(orbPrices.chaos)}) or selling bulk floor is massively better.`,
+      steps: [
+        { tag: "NOW", text: `Slam 1× Chaos Orb (${f(orbPrices.chaos)}) & press Ctrl+C again`, cost: f(orbPrices.chaos), kind: "now" },
+        { tag: "ALT", text: `Or list at bulk floor (${f(floor)})`, cost: "0", kind: "info" },
+        { tag: "WARN", text: `NEVER 3-to-1 Reforge ${scan.tabletKind} (loses ${f(floor * 3)}!)`, cost: "", kind: "warn" },
+      ],
     };
   }
   return {
-    action: `3-to-1 Reforge Bench (same base type)`,
+    command: "3-TO-1 REFORGE",
+    action: "4-mod brick (0 hits) — recycle 3 at Reforge Bench",
     costText: "0",
+    totalFinishText: "0",
+    openSlots: 0,
     tone: "reforge",
-    reason: `4-mod brick (0 hits) on ${f(floor)} base — Reforge 3 together instead of spending a ${f(orbPrices.chaos)} Chaos Orb.`,
+    reason: `0/4 hits on a ${f(floor)} base — cheaper to 3-to-1 Reforge than spend a ${f(orbPrices.chaos)} Chaos Orb.`,
+    steps: [
+      { tag: "NOW", text: `Throw into Reforge tab (combine 3× ${scan.tabletKind})`, cost: "0", kind: "now" },
+      { tag: "NEXT", text: "Re-scan the new reforged tablet with Ctrl+C", cost: "0", kind: "info" },
+    ],
   };
 }
 
@@ -2371,6 +2618,15 @@ function mountPluginView(ctx, container) {
         </div>
       </div>`;
 
+    let dynamicStepsHtml = `
+      <div class="pfv-setup-box">
+        <div class="pfv-section-title">Dynamic Crafting Queue • Waiting for Tablet (Ctrl+C)</div>
+        <div class="pfv-dim" style="margin-bottom:5px;">
+          Live Orbs: Alch <strong>${fmtDiv(orbPrices.alchemy, divToEx)}</strong> · Aug <strong>${fmtDiv(orbPrices.augment, divToEx)}</strong> · Regal <strong>${fmtDiv(orbPrices.regal, divToEx)}</strong> · Exalt <strong>${fmtDiv(orbPrices.exalt, divToEx)}</strong> · Chaos <strong>${fmtDiv(orbPrices.chaos, divToEx)}</strong>
+        </div>
+        <div class="pfv-dim">Hover any 0, 1, 2, 3, or 4-mod tablet and press <strong><code>Ctrl+C</code></strong> — this box turns into your exact step-by-step orb checklist (e.g. <strong>SLAM ALCH</strong>, <strong>SLAM REGAL</strong>, <strong>SLAM EXALT</strong>, <strong>SELL IT!</strong>).</div>
+      </div>`;
+
     if (scan) {
       const liveT = studioTablets[scan.tabletKind];
       const baseDiv = liveT?.div ?? tabletDefs[scan.tabletKind]?.fallback_div ?? 0.05;
@@ -2386,6 +2642,21 @@ function mountPluginView(ctx, container) {
           : scan.tier === "GOOD"
           ? "✅ GOOD MOD"
           : "🔁 REROLL";
+
+      // Build 4-slot visual meter
+      const slotPills = [];
+      for (let i = 0; i < 4; i++) {
+        const m = scan.modResults[i];
+        if (!m) {
+          slotPills.push(`<div class="pfv-slot-pill slot-open">SLOT ${i + 1}: OPEN</div>`);
+        } else if (m.isJackpot && !m.isMuted) {
+          slotPills.push(`<div class="pfv-slot-pill slot-jp">SLOT ${i + 1}: 🏆 JP</div>`);
+        } else if (m.isGood && !m.isMuted) {
+          slotPills.push(`<div class="pfv-slot-pill slot-gd">SLOT ${i + 1}: ✅ GOOD</div>`);
+        } else {
+          slotPills.push(`<div class="pfv-slot-pill slot-dead">SLOT ${i + 1}: DEAD</div>`);
+        }
+      }
 
       const modsHtml = scan.modResults.length
         ? scan.modResults
@@ -2419,7 +2690,7 @@ function mountPluginView(ctx, container) {
               </div>`;
             })
             .join("")
-        : `<div class="pfv-dim" style="padding:6px 0;">0-mod Normal tablet — ready for Orb of Alchemy!</div>`;
+        : `<div class="pfv-dim" style="padding:6px 0;">0-mod Normal tablet — all 4 slots open!</div>`;
 
       mainHtml = `
         <div class="pfv-verdict pfv-verdict-${scan.tier}">
@@ -2427,7 +2698,7 @@ function mountPluginView(ctx, container) {
             <div>
               <span class="pfv-verdict-badge pfv-badge-${scan.tier}">${esc(badgeLabel)}</span>
               <h2 class="pfv-detail-title" style="font-size:15px;">${esc(scan.name)}</h2>
-              <div class="pfv-meta">${esc(scan.tabletKind)} • ${esc(scan.rarity)} (${scan.mods.length} mod${scan.mods.length === 1 ? "" : "s"})${scan.corrupted ? " • Corrupted" : ""}${scan.usesRemaining != null ? ` • <strong>${scan.usesRemaining} uses</strong>` : ""} • via ${esc(scan.source)}</div>
+              <div class="pfv-meta">${esc(scan.tabletKind)} • ${esc(scan.rarity)} (${scan.mods.length}/4 mods, ${craft.openSlots} open)${scan.corrupted ? " • Corrupted" : ""}${scan.usesRemaining != null ? ` • <strong>${scan.usesRemaining} uses</strong>` : ""} • via ${esc(scan.source)}</div>
             </div>
             <div style="text-align:right;">
               <div class="pfv-metric-lbl">Base Tablet Floor</div>
@@ -2436,17 +2707,20 @@ function mountPluginView(ctx, container) {
             </div>
           </div>
 
-          <div class="pfv-craft-card tone-${craft.tone}">
+          <div class="pfv-cmd-banner tone-${craft.tone}">
             <div>
-              <div class="pfv-metric-lbl" style="text-transform:uppercase;letter-spacing:0.05em;">Next-Click Crafting Advisor</div>
-              <div style="font-weight:700;font-size:12.5px;margin-top:2px;">${esc(craft.action)}</div>
+              <div class="pfv-cmd-big">${esc(craft.command)}</div>
+              <div style="font-weight:600;font-size:12px;margin-top:3px;">${esc(craft.action)}</div>
               <div class="pfv-dim" style="font-size:11px;margin-top:2px;line-height:1.35;">${esc(craft.reason)}</div>
             </div>
             <div style="text-align:right;white-space:nowrap;">
-              <div class="pfv-metric-lbl">Est. Orb Cost</div>
-              <div style="font-family:var(--font-mono,monospace);font-weight:700;font-size:12.5px;color:#f6d58c;">${esc(craft.costText)}</div>
+              <div class="pfv-metric-lbl">Next Click</div>
+              <div style="font-family:var(--font-mono,monospace);font-weight:800;font-size:14px;color:#f6d58c;">${esc(craft.costText)}</div>
+              ${craft.totalFinishText && craft.totalFinishText !== craft.costText ? `<div class="pfv-dim" style="font-size:10px;">Full finish: ${esc(craft.totalFinishText)}</div>` : ""}
             </div>
           </div>
+
+          <div class="pfv-slot-bar">${slotPills.join("")}</div>
 
           ${
             scan.regexErrors?.length
@@ -2466,6 +2740,25 @@ function mountPluginView(ctx, container) {
             <input class="pfv-input" data-custom-price-input placeholder="e.g. 2.5d or 20c" style="width:115px;padding:3px 6px;" />
             <button type="button" class="pfv-btn primary" data-learn-custom-price style="padding:3px 8px;">Learn</button>
           </div>
+        </div>`;
+
+      const stepRows = (craft.steps || [])
+        .map((st) => {
+          const cls = st.kind === "now" ? " step-now" : st.kind === "warn" ? " step-warn" : "";
+          return `<div class="pfv-step-row${cls}">
+            <span><span class="pfv-step-num">${esc(st.tag)}</span>${esc(st.text)}</span>
+            ${st.cost ? `<span style="font-family:var(--font-mono,monospace);color:#f6d58c;white-space:nowrap;">${esc(st.cost)}</span>` : ""}
+          </div>`;
+        })
+        .join("");
+
+      dynamicStepsHtml = `
+        <div class="pfv-setup-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div class="pfv-section-title" style="margin:0;">Step-by-Step Plan for This Tablet (${scan.mods.length}/4 mods • ${craft.openSlots} open)</div>
+            <span class="pfv-dim" style="font-size:10.5px;">Alch ${fmtDiv(orbPrices.alchemy, divToEx)} · Regal ${fmtDiv(orbPrices.regal, divToEx)} · Ex ${fmtDiv(orbPrices.exalt, divToEx)} · C ${fmtDiv(orbPrices.chaos, divToEx)}</span>
+          </div>
+          <div class="pfv-step-list">${stepRows}</div>
         </div>`;
     }
 
@@ -2545,17 +2838,7 @@ function mountPluginView(ctx, container) {
         <div class="pfv-grid" style="grid-template-columns: minmax(380px, 1.4fr) minmax(230px, 0.8fr);">
           <div class="pfv-detail" style="gap:10px;">
             ${mainHtml}
-            <div class="pfv-setup-box">
-              <div class="pfv-section-title">Live Orb Costs (from Scalpel) • 0–4 Mod Cheat Sheet</div>
-              <div class="pfv-dim" style="margin-bottom:5px;">
-                Alch <strong>${fmtDiv(orbPrices.alchemy, divToEx)}</strong> · Aug <strong>${fmtDiv(orbPrices.augment, divToEx)}</strong> · Regal <strong>${fmtDiv(orbPrices.regal, divToEx)}</strong> · Exalt <strong>${fmtDiv(orbPrices.exalt, divToEx)}</strong> · Chaos <strong>${fmtDiv(orbPrices.chaos, divToEx)}</strong> · Vaal <strong>${fmtDiv(orbPrices.vaal, divToEx)}</strong>
-              </div>
-              <ul class="pfv-tips">
-                <li><strong>0-Mod:</strong> Slam <strong>Alch</strong> straight to 4-mod Rare (half the cost &amp; 4× faster than Transmute→Exalt).</li>
-                <li><strong>1–3 Mods:</strong> Always finish hits (or expensive bases like Delirium/Ritual/Irradiated/Breach) to 4 mods for ~1–2 ex.</li>
-                <li><strong>4-Mod Brick:</strong> <strong>NEVER</strong> 3-to-1 Reforge Delirium (Chaos-roll instead!). 3-to-1 Reforge all cheaper dead bases.</li>
-              </ul>
-            </div>
+            ${dynamicStepsHtml}
           </div>
 
           <div class="pfv-detail" style="gap:8px;">
