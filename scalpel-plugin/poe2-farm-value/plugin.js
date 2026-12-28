@@ -1657,6 +1657,7 @@ function parseTabletFromClipboard(rawText) {
 
   let usesRemaining = null;
   let corrupted = false;
+  const implicits = [];
   const modLines = [];
   const skipPrefixes = [
     "Item Class:",
@@ -1672,25 +1673,46 @@ function parseTabletFromClipboard(rawText) {
     "Right click",
     "Can be used",
   ];
+  const isUsesLine = (ln) => /^Uses Remaining:\s*(\d+)/i.test(ln) || /^(\d+)\s+uses?\s+remaining\b/i.test(ln);
+  const parseUses = (ln) => {
+    const m = ln.match(/^Uses Remaining:\s*(\d+)/i) || ln.match(/^(\d+)\s+uses?\s+remaining\b/i);
+    return m ? Number(m[1]) : null;
+  };
+  const isImplicitLine = (ln) =>
+    /\(implicit\)\s*$/i.test(ln) ||
+    /^Adds\s+(?:an?\s+)?.*to\s+a\s+Map$/i.test(cleanModLine(ln)) ||
+    /^Map\s+is\s+Irradiated$/i.test(cleanModLine(ln)) ||
+    /^Area\s+is\s+Irradiated$/i.test(cleanModLine(ln));
 
   for (const blk of blocks.slice(1)) {
     const first = blk[0] || "";
     if (first.startsWith("Item Level:") || first.startsWith("Requires")) continue;
-    let isMetaBlock = false;
+    if (blk.some((l) => /^Can be used in a personal Map Device/i.test(l))) continue;
+
+    let blockHasUses = false;
     for (const ln of blk) {
       if (/^Corrupted$/i.test(ln)) corrupted = true;
-      const mUses = ln.match(/^Uses Remaining:\s*(\d+)/i);
-      if (mUses) {
-        usesRemaining = Number(mUses[1]);
-        isMetaBlock = true;
+      const u = parseUses(ln);
+      if (u != null) {
+        usesRemaining = u;
+        blockHasUses = true;
       }
     }
-    if (isMetaBlock && blk.every((l) => /^Uses Remaining:|^Corrupted$|^Unidentified$/i.test(l))) continue;
+
+    // In PoE2 tablets, the block containing "X uses remaining" is the Implicit block
+    const blockIsImplicit = blockHasUses || blk.every((l) => isImplicitLine(l) || isUsesLine(l));
+
     for (const ln of blk) {
+      if (isUsesLine(ln)) continue;
       if (skipPrefixes.some((p) => ln.startsWith(p))) continue;
       if (ln.startsWith("{") || ln.length < 4) continue;
       const cleaned = cleanModLine(ln);
-      if (cleaned) modLines.push(cleaned);
+      if (!cleaned) continue;
+      if (blockIsImplicit || isImplicitLine(ln) || rarity.toLowerCase() === "normal") {
+        implicits.push(cleaned);
+      } else {
+        modLines.push(cleaned);
+      }
     }
   }
 
@@ -1702,6 +1724,7 @@ function parseTabletFromClipboard(rawText) {
     rarity,
     corrupted,
     usesRemaining,
+    implicits,
     mods: modLines,
     rawKey: `${name}|${baseType}|${rarity}|${corrupted}|${usesRemaining}|${modLines.join(";")}`,
   };
@@ -1715,14 +1738,22 @@ function parseTabletFromScalpelItem(item) {
   const isTablet = /tablet/i.test(itemClass) || /tablet/i.test(baseType) || /tablet/i.test(name);
   if (!isTablet) return null;
 
+  let usesRemaining = item.usesRemaining ?? null;
+  const implicits = [];
+  for (const raw of [...(item.implicits || []), ...(item.enchants || [])]) {
+    const ln = cleanModLine(raw);
+    const m = ln.match(/^Uses Remaining:\s*(\d+)/i) || ln.match(/^(\d+)\s+uses?\s+remaining\b/i);
+    if (m) usesRemaining = Number(m[1]);
+    else if (ln) implicits.push(ln);
+  }
+
   const mods = [
-    ...(item.implicits || []),
-    ...(item.enchants || []),
     ...(item.explicits || []),
     ...(item.fractured || []),
+    ...(item.desecrated || []),
   ]
     .map(cleanModLine)
-    .filter(Boolean);
+    .filter((ln) => ln && !/^Uses Remaining:\s*\d+/i.test(ln) && !/^\d+\s+uses?\s+remaining\b/i.test(ln));
 
   return {
     source: "Ctrl+D",
@@ -1731,9 +1762,10 @@ function parseTabletFromScalpelItem(item) {
     itemClass,
     rarity: String(item.rarity || "Magic"),
     corrupted: Boolean(item.corrupted),
-    usesRemaining: item.usesRemaining ?? null,
+    usesRemaining,
+    implicits,
     mods,
-    rawKey: `${name}|${baseType}|${item.rarity || ""}|${Boolean(item.corrupted)}|${mods.join(";")}`,
+    rawKey: `${name}|${baseType}|${item.rarity || ""}|${Boolean(item.corrupted)}|${usesRemaining}|${mods.join(";")}`,
   };
 }
 
@@ -1749,6 +1781,7 @@ function detectTabletKind(tablet) {
 
 function normalizeModTemplate(line) {
   return cleanModLine(line)
+    .replace(/(-?\d+(?:\.\d+)?)\([-+]?\d+(?:\.\d+)?(?:-[-+]?\d+(?:\.\d+)?)?\)/g, "$1")
     .replace(/[+-]?\d+(?:\.\d+)?/g, "#")
     .replace(/\s+/g, " ")
     .trim();
