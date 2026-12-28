@@ -5,6 +5,10 @@
 
 const STUDIO_BASE = "http://127.0.0.1:8787";
 const STUDIO_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+const CLIPBOARD_POLL_MS = 650;
+
+const DEFAULT_JACKPOT_REGEX = '"wne|o g|tac|ant$|mes|wh"';
+const DEFAULT_GOOD_REGEX = '"wne|a v|ap t|h m|on m|eb|ts f|t,|rri|nco|fra|har|lled|four|iced|^rer|l fa|ier$|^ve"';
 
 const ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/><path d="M4 21h16"/></svg>`;
 
@@ -1149,6 +1153,158 @@ const STYLES = `
   line-height: 1.45;
 }
 .pfv-setup-box strong { color: var(--text, #e6edf7); }
+
+.pfv-mode-tabs {
+  display: inline-flex;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border, #252f42);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.pfv-mode-btn {
+  background: transparent;
+  color: var(--text-dim, #97a5bd);
+  border: none;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pfv-mode-btn:hover { color: var(--text, #e6edf7); }
+.pfv-mode-btn.active {
+  background: rgba(212, 168, 83, 0.2);
+  color: #f6d58c;
+}
+
+.pfv-scanner-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pfv-scanner-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg-card, #141925);
+  border: 1px solid var(--border, #252f42);
+  border-radius: var(--radius, 8px);
+}
+.pfv-verdict {
+  border-radius: var(--radius, 8px);
+  padding: 11px 13px;
+  border: 1px solid var(--border, #252f42);
+  background: rgba(0,0,0,0.22);
+}
+.pfv-verdict-JACKPOT {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), rgba(217, 119, 6, 0.08));
+}
+.pfv-verdict-GOOD_MULTI {
+  border-color: rgba(74, 222, 128, 0.65);
+  background: linear-gradient(135deg, rgba(74, 222, 128, 0.14), rgba(16, 185, 129, 0.06));
+}
+.pfv-verdict-GOOD {
+  border-color: rgba(96, 165, 250, 0.55);
+  background: rgba(96, 165, 250, 0.09);
+}
+.pfv-verdict-REROLL {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.07);
+}
+.pfv-verdict-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 5px;
+}
+.pfv-badge-JACKPOT { background: rgba(250, 204, 21, 0.25); color: #fde047; }
+.pfv-badge-GOOD_MULTI { background: rgba(74, 222, 128, 0.22); color: #86efac; }
+.pfv-badge-GOOD { background: rgba(96, 165, 250, 0.22); color: #93c5fd; }
+.pfv-badge-REROLL { background: rgba(248, 113, 113, 0.2); color: #fca5a5; }
+
+.pfv-mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+.pfv-mod-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(0,0,0,0.22);
+  border: 1px solid rgba(255,255,255,0.06);
+  font-size: 12px;
+}
+.pfv-mod-line.hit-jackpot {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.1);
+  color: #fef08a;
+  font-weight: 600;
+}
+.pfv-mod-line.hit-good {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.09);
+  color: #bbf7d0;
+}
+.pfv-mod-tag {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: rgba(0,0,0,0.35);
+}
+.pfv-hist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--bg-card, #141925);
+  border: 1px solid var(--border, #252f42);
+  cursor: pointer;
+}
+.pfv-hist-item:hover { background: var(--bg-hover, #192131); }
+.pfv-hist-item.active { border-color: var(--accent, #d4a853); }
+.pfv-input {
+  width: 100%;
+  background: rgba(0,0,0,0.32);
+  color: var(--text, #e6edf7);
+  border: 1px solid var(--border, #252f42);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+.pfv-paste-box {
+  width: 100%;
+  min-height: 68px;
+  resize: vertical;
+  background: rgba(0,0,0,0.32);
+  color: var(--text, #e6edf7);
+  border: 1px solid var(--border, #252f42);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
 `;
 
 function esc(val) {
@@ -1260,6 +1416,216 @@ async function copyText(text) {
   }
 }
 
+async function readClipboardSafe() {
+  try {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      const txt = await navigator.clipboard.readText();
+      if (txt && txt.trim()) return txt;
+    }
+  } catch (_) {}
+  return "";
+}
+
+function stripOuterQuotes(raw) {
+  const s = String(raw || "").trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) return s.slice(1, -1);
+  return s;
+}
+
+function compilePoeRegex(raw) {
+  const inner = stripOuterQuotes(raw);
+  if (!inner) return { ok: true, regex: null, tokens: [] };
+  try {
+    const regex = new RegExp(inner, "i");
+    const tokens = inner
+      .split("|")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .map((t) => {
+        try {
+          return { raw: t, re: new RegExp(t, "i") };
+        } catch (_) {
+          return null;
+        }
+      })
+      .filter(Boolean);
+    return { ok: true, regex, tokens };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Invalid regex", regex: null, tokens: [] };
+  }
+}
+
+function cleanModLine(line) {
+  return String(line || "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\s*\((?:implicit|enchant|crafted|fractured|desecrated|augmented)\)\s*$/i, "")
+    .replace(/\s*[—–-]+\s*Unscalable Value$/i, "")
+    .trim();
+}
+
+function parseTabletFromClipboard(rawText) {
+  if (!rawText || !rawText.includes("--------") || !rawText.includes("Item Class:")) return null;
+  const blocks = rawText
+    .split("--------")
+    .map((b) => b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))
+    .filter((b) => b.length > 0);
+  if (blocks.length < 2) return null;
+
+  const header = blocks[0];
+  const clsLine = header.find((l) => l.startsWith("Item Class:")) || "";
+  const rarLine = header.find((l) => l.startsWith("Rarity:")) || "";
+  const itemClass = clsLine.replace("Item Class:", "").trim();
+  const rarity = rarLine.replace("Rarity:", "").trim() || "Magic";
+  const rIdx = header.indexOf(rarLine);
+  const nameLines = rIdx >= 0 ? header.slice(rIdx + 1).filter((l) => !l.startsWith("You cannot")) : [];
+  const name = nameLines[0] || "";
+  const baseType = rarity === "Rare" || rarity === "Unique" ? (nameLines[1] || name) : name;
+
+  const isTablet = /tablet/i.test(itemClass) || /tablet/i.test(baseType) || /tablet/i.test(name);
+  if (!isTablet) return null;
+
+  let usesRemaining = null;
+  const modLines = [];
+  const skipPrefixes = [
+    "Item Class:",
+    "Rarity:",
+    "Item Level:",
+    "Requires",
+    "Uses Remaining:",
+    "Corrupted",
+    "Unidentified",
+    "Mirrored",
+    "Note:",
+    "Place into",
+    "Right click",
+    "Can be used",
+  ];
+
+  for (const blk of blocks.slice(1)) {
+    const first = blk[0] || "";
+    if (first.startsWith("Item Level:") || first.startsWith("Requires")) continue;
+    let isMetaBlock = false;
+    for (const ln of blk) {
+      const mUses = ln.match(/^Uses Remaining:\s*(\d+)/i);
+      if (mUses) {
+        usesRemaining = Number(mUses[1]);
+        isMetaBlock = true;
+      }
+    }
+    if (isMetaBlock && blk.every((l) => /^Uses Remaining:|^Corrupted$|^Unidentified$/i.test(l))) continue;
+    for (const ln of blk) {
+      if (skipPrefixes.some((p) => ln.startsWith(p))) continue;
+      if (ln.startsWith("{") || ln.length < 4) continue;
+      const cleaned = cleanModLine(ln);
+      if (cleaned) modLines.push(cleaned);
+    }
+  }
+
+  return {
+    source: "Ctrl+C",
+    name: name || baseType,
+    baseType: baseType || name,
+    itemClass,
+    rarity,
+    usesRemaining,
+    mods: modLines,
+    rawKey: `${name}|${baseType}|${usesRemaining}|${modLines.join(";")}`,
+  };
+}
+
+function parseTabletFromScalpelItem(item) {
+  if (!item || typeof item !== "object") return null;
+  const itemClass = String(item.itemClass || "");
+  const baseType = String(item.baseType || "");
+  const name = String(item.name || baseType || "");
+  const isTablet = /tablet/i.test(itemClass) || /tablet/i.test(baseType) || /tablet/i.test(name);
+  if (!isTablet) return null;
+
+  const mods = [
+    ...(item.implicits || []),
+    ...(item.enchants || []),
+    ...(item.explicits || []),
+    ...(item.fractured || []),
+  ]
+    .map(cleanModLine)
+    .filter(Boolean);
+
+  return {
+    source: "Ctrl+D",
+    name: name || baseType,
+    baseType: baseType || name,
+    itemClass,
+    rarity: String(item.rarity || "Magic"),
+    usesRemaining: item.usesRemaining ?? null,
+    mods,
+    rawKey: `${name}|${baseType}|${mods.join(";")}`,
+  };
+}
+
+function detectTabletKind(tablet) {
+  const hay = `${tablet.baseType || ""} ${tablet.name || ""}`;
+  const known = Object.keys(CATALOG.trade2_tablet_queries || {});
+  for (const k of known) {
+    if (hay.toLowerCase().includes(k.toLowerCase())) return k;
+  }
+  const m = hay.match(/(Irradiated|Overseer|Ritual|Breach|Delirium|Expedition|Temple|Abyss)\s+Tablet/i);
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} Tablet` : tablet.baseType || "Precursor Tablet";
+}
+
+function evaluateTablet(tablet, jackpotRaw, goodRaw) {
+  const jp = compilePoeRegex(jackpotRaw);
+  const gd = compilePoeRegex(goodRaw);
+
+  const modResults = (tablet.mods || []).map((line) => {
+    const jpTok = jp.tokens.find((t) => t.re.test(line));
+    const gdTok = gd.tokens.find((t) => t.re.test(line));
+    return {
+      line,
+      isJackpot: Boolean(jpTok),
+      isGood: Boolean(gdTok),
+      matchedToken: jpTok?.raw || gdTok?.raw || null,
+    };
+  });
+
+  // Also test header/name lines in case a regex hits a tablet name/implicit
+  const headerHitJp = jp.tokens.find((t) => t.re.test(tablet.name) || t.re.test(tablet.baseType));
+  const jackpotHits = modResults.filter((m) => m.isJackpot).length + (headerHitJp && !modResults.some((m) => m.isJackpot) ? 1 : 0);
+  const goodHits = modResults.filter((m) => m.isGood || m.isJackpot).length;
+
+  let tier = "REROLL";
+  let headline = "Reroll / 3-to-1 Reforge";
+  let advice = "No Jackpot or Good mods matched — safe to transmute/augment/regal, reroll, or 3-to-1 reforge.";
+
+  if (jackpotHits > 0) {
+    tier = "JACKPOT";
+    headline = jackpotHits >= 2 ? "MEGA JACKPOT — MULTI-HIT!" : "JACKPOT MOD HIT — SELL / PRICE CHECK!";
+    advice = goodHits >= 2
+      ? `Hit ${jackpotHits} Jackpot + ${goodHits} total valuable mods! Price-check with Ctrl+D before listing — likely multi-div.`
+      : "Hit a Jackpot regex mod! If Magic (1-2 mods), consider Augmenting/Regaling or price-checking with Ctrl+D right away.";
+  } else if (goodHits >= 2) {
+    tier = "GOOD_MULTI";
+    headline = `${goodHits}× GOOD MODS — HIGH VALUE!`;
+    advice = "Multiple Good Mods stacked on one tablet — great combo to sell or run in your juiced setup. Press Ctrl+D to check exact market value.";
+  } else if (goodHits === 1) {
+    tier = "GOOD";
+    headline = "1× GOOD MOD — KEEP / AUGMENT OR REGAL";
+    advice = "Solid single mod hit. Augment/Regal if it has open affix slots to fish for a second Good or Jackpot mod.";
+  }
+
+  return {
+    ...tablet,
+    tabletKind: detectTabletKind(tablet),
+    tier,
+    headline,
+    advice,
+    jackpotHits,
+    goodHits,
+    modResults,
+    scannedAt: Date.now(),
+    regexErrors: [jp.ok ? null : `Jackpot regex: ${jp.error}`, gd.ok ? null : `Good regex: ${gd.error}`].filter(Boolean),
+  };
+}
+
 async function fetchJsonWithTimeout(url, opts = {}, timeoutMs = 2500) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -1275,6 +1641,7 @@ async function fetchJsonWithTimeout(url, opts = {}, timeoutMs = 2500) {
 function mountPluginView(ctx, container) {
   let destroyed = false;
   let state = {
+    view: "strats", // "strats" | "scanner"
     league: ctx.getLeague?.() || CATALOG.league_default || "Conquerors of Wraeclast",
     scalpelIndex: buildScalpelPriceIndex([]),
     scalpelUpdatedAt: null,
@@ -1287,6 +1654,15 @@ function mountPluginView(ctx, container) {
     refreshingScalpel: false,
     refreshingTrade2: false,
     copiedKey: null,
+    // Live Tablet Scanner state
+    jackpotRegex: DEFAULT_JACKPOT_REGEX,
+    goodRegex: DEFAULT_GOOD_REGEX,
+    autoSwitchOnScan: true,
+    showRegexEditor: false,
+    showPasteBox: false,
+    lastClipboardKey: "",
+    activeScan: null,
+    scanHistory: [],
   };
 
   container.style.cssText = "height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;";
@@ -1445,6 +1821,203 @@ function mountPluginView(ctx, container) {
       .slice(0, 7);
 
     return { evaluated, movers, divToEx };
+  }
+
+  function ingestTablet(parsed, forceSwitch = false) {
+    if (!parsed) return;
+    const evaluated = evaluateTablet(parsed, state.jackpotRegex, state.goodRegex);
+    state.activeScan = evaluated;
+    // Deduplicate against top of history
+    if (!state.scanHistory.length || state.scanHistory[0].rawKey !== evaluated.rawKey) {
+      state.scanHistory = [evaluated, ...state.scanHistory].slice(0, 40);
+    } else {
+      state.scanHistory[0] = evaluated;
+    }
+    if (forceSwitch || state.autoSwitchOnScan) {
+      state.view = "scanner";
+    }
+    render();
+  }
+
+  function renderScannerView(divToEx) {
+    const studioTablets = state.studioData?.tablets || {};
+    const tabletDefs = CATALOG.trade2_tablet_queries || {};
+    const scan = state.activeScan;
+    const counts = { total: state.scanHistory.length, jackpot: 0, good: 0, reroll: 0 };
+    for (const h of state.scanHistory) {
+      if (h.tier === "JACKPOT") counts.jackpot++;
+      else if (h.tier === "GOOD" || h.tier === "GOOD_MULTI") counts.good++;
+      else counts.reroll++;
+    }
+
+    const jpCopied = state.copiedKey === "scanner:jp";
+    const gdCopied = state.copiedKey === "scanner:gd";
+
+    let mainHtml = `
+      <div class="pfv-verdict" style="text-align:center;padding:24px 16px;">
+        <div style="font-size:14px;font-weight:700;color:#f6d58c;margin-bottom:6px;">Ready to Scan Tablets Live</div>
+        <div class="pfv-dim" style="max-width:460px;margin:0 auto;line-height:1.5;">
+          1. Copy your <strong>Jackpot</strong> or <strong>Good Mods</strong> regex above and paste into your Quad Stash (<code>Ctrl+F</code> → <code>Ctrl+V</code>) to highlight hits.<br/>
+          2. Hover any Tablet in PoE2 and press <strong><code>Ctrl+C</code></strong> (zero rate-limit!) or <strong><code>Ctrl+D</code></strong> to instantly grade its mods and check its Trade2 base floor here.
+        </div>
+      </div>`;
+
+    if (scan) {
+      const liveT = studioTablets[scan.tabletKind];
+      const baseDiv = liveT?.div ?? tabletDefs[scan.tabletKind]?.fallback_div ?? null;
+      const baseUrl = liveT?.trade_url || null;
+      const basePriceText = baseDiv != null ? `${fmtDiv(baseDiv, divToEx)}${liveT ? " (Trade2 Live)" : " (est.)"}` : "—";
+
+      const badgeLabel =
+        scan.tier === "JACKPOT"
+          ? "🏆 JACKPOT"
+          : scan.tier === "GOOD_MULTI"
+          ? `🔥 ${scan.goodHits}× GOOD MODS`
+          : scan.tier === "GOOD"
+          ? "✅ GOOD MOD"
+          : "🔁 REROLL";
+
+      const modsHtml = scan.modResults.length
+        ? scan.modResults
+            .map((m) => {
+              const cls = m.isJackpot ? " hit-jackpot" : m.isGood ? " hit-good" : "";
+              const tag = m.isJackpot
+                ? `<span class="pfv-mod-tag" style="color:#fde047;">JACKPOT: ${esc(m.matchedToken)}</span>`
+                : m.isGood
+                ? `<span class="pfv-mod-tag" style="color:#86efac;">GOOD: ${esc(m.matchedToken)}</span>`
+                : `<span class="pfv-mod-tag pfv-dim">—</span>`;
+              return `<div class="pfv-mod-line${cls}"><span>${esc(m.line)}</span>${tag}</div>`;
+            })
+            .join("")
+        : `<div class="pfv-dim" style="padding:6px 0;">No explicit mods parsed (Normal/Unidentified tablet — Transmute/Augment first!).</div>`;
+
+      mainHtml = `
+        <div class="pfv-verdict pfv-verdict-${scan.tier}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div>
+              <span class="pfv-verdict-badge pfv-badge-${scan.tier}">${esc(badgeLabel)}</span>
+              <h2 class="pfv-detail-title" style="font-size:15px;">${esc(scan.name)}</h2>
+              <div class="pfv-meta">${esc(scan.tabletKind)} • ${esc(scan.rarity)}${scan.usesRemaining != null ? ` • <strong>${scan.usesRemaining} uses</strong>` : ""} • via ${esc(scan.source)}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="pfv-metric-lbl">Base Tablet Floor</div>
+              <div style="font-family:var(--font-mono,monospace);font-weight:700;color:#f6d58c;font-size:13px;">${esc(basePriceText)}</div>
+              ${baseUrl ? `<button type="button" class="pfv-link" style="font-size:11px;margin-top:2px;" data-open-url="${esc(baseUrl)}">Open Trade2 Base ↗</button>` : ""}
+            </div>
+          </div>
+
+          <div style="margin-top:8px;font-weight:600;font-size:12.5px;">${esc(scan.headline)}</div>
+          <div class="pfv-dim" style="margin-top:2px;line-height:1.4;">${esc(scan.advice)}</div>
+
+          ${
+            scan.regexErrors?.length
+              ? `<div style="margin-top:6px;color:#fca5a5;font-size:11px;">${esc(scan.regexErrors.join(" • "))}</div>`
+              : ""
+          }
+
+          <div class="pfv-mod-list">${modsHtml}</div>
+        </div>`;
+    }
+
+    const histHtml = state.scanHistory.length
+      ? state.scanHistory
+          .map((h, idx) => {
+            const active = scan && scan.rawKey === h.rawKey && scan.scannedAt === h.scannedAt ? " active" : "";
+            const badge =
+              h.tier === "JACKPOT"
+                ? `<span class="pfv-verdict-badge pfv-badge-JACKPOT" style="margin:0;">JACKPOT</span>`
+                : h.tier === "GOOD_MULTI"
+                ? `<span class="pfv-verdict-badge pfv-badge-GOOD_MULTI" style="margin:0;">${h.goodHits}× GOOD</span>`
+                : h.tier === "GOOD"
+                ? `<span class="pfv-verdict-badge pfv-badge-GOOD" style="margin:0;">GOOD</span>`
+                : `<span class="pfv-verdict-badge pfv-badge-REROLL" style="margin:0;">REROLL</span>`;
+            return `<div class="pfv-hist-item${active}" data-hist-idx="${idx}">
+              <div style="min-width:0;">
+                <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(h.name)}</div>
+                <div class="pfv-dim" style="font-size:10.5px;">${esc(h.tabletKind)}${h.usesRemaining != null ? ` • ${h.usesRemaining} uses` : ""} • ${h.goodHits} good / ${h.jackpotHits} jackpot</div>
+              </div>
+              ${badge}
+            </div>`;
+          })
+          .join("")
+      : `<div class="pfv-dim" style="padding:10px;text-align:center;">No tablets scanned yet this session.<br/>Hover a tablet in-game &amp; press <strong>Ctrl+C</strong> or <strong>Ctrl+D</strong>.</div>`;
+
+    const editorHtml = state.showRegexEditor
+      ? `<div class="pfv-setup-box" style="display:flex;flex-direction:column;gap:7px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="pfv-section-title" style="margin:0;">Edit Tablet Regexes (PoE2 Stash Format)</span>
+            <button type="button" class="pfv-btn" data-reset-regex>Reset Defaults</button>
+          </div>
+          <div>
+            <div class="pfv-dim" style="font-size:10.5px;margin-bottom:3px;">Jackpot Regex:</div>
+            <input class="pfv-input" data-edit-jackpot value="${esc(state.jackpotRegex)}" />
+          </div>
+          <div>
+            <div class="pfv-dim" style="font-size:10.5px;margin-bottom:3px;">Good Mods Regex:</div>
+            <input class="pfv-input" data-edit-good value="${esc(state.goodRegex)}" />
+          </div>
+        </div>`
+      : "";
+
+    const pasteHtml = state.showPasteBox
+      ? `<div class="pfv-setup-box" style="display:flex;flex-direction:column;gap:6px;">
+          <div class="pfv-section-title" style="margin:0;">Manual Paste Fallback (Ctrl+C Tablet Text)</div>
+          <textarea class="pfv-paste-box" data-paste-input placeholder="Paste full Ctrl+C tablet text here..."></textarea>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" class="pfv-btn primary" data-parse-paste>Scan Pasted Tablet</button>
+          </div>
+        </div>`
+      : "";
+
+    return `
+      <div class="pfv-scanner-wrap">
+        <div class="pfv-scanner-bar">
+          <div class="pfv-pills">
+            <button type="button" class="pfv-btn primary" data-copy-regex="${esc(state.jackpotRegex)}" data-copy-key="scanner:jp">${jpCopied ? "Copied Jackpot!" : "Copy Jackpot Regex"}</button>
+            <button type="button" class="pfv-btn${gdCopied ? " primary" : ""}" data-copy-regex="${esc(state.goodRegex)}" data-copy-key="scanner:gd">${gdCopied ? "Copied Good Mods!" : "Copy Good Mods Regex"}</button>
+            <button type="button" class="pfv-btn" data-scan-clipboard>Scan Clipboard Now</button>
+          </div>
+          <div class="pfv-controls">
+            <label class="pfv-pill" style="cursor:pointer;">
+              <input type="checkbox" data-toggle-autoswitch${state.autoSwitchOnScan ? " checked" : ""} style="margin:0;" />
+              <span>Auto-open on scan</span>
+            </label>
+            <button type="button" class="pfv-btn" data-toggle-editor>${state.showRegexEditor ? "Hide Regexes" : "Edit Regexes"}</button>
+            <button type="button" class="pfv-btn" data-toggle-paste>${state.showPasteBox ? "Hide Paste" : "Paste…"}</button>
+          </div>
+        </div>
+
+        ${editorHtml}
+        ${pasteHtml}
+
+        <div class="pfv-grid" style="grid-template-columns: minmax(360px, 1.35fr) minmax(240px, 0.85fr);">
+          <div class="pfv-detail" style="gap:10px;">
+            ${mainHtml}
+            <div class="pfv-setup-box">
+              <div class="pfv-section-title">Quick Crafting / Selling Workflow</div>
+              <ul class="pfv-tips">
+                <li><strong>Quad-tab filter:</strong> Click <em>Copy Jackpot Regex</em> → paste in stash search → price-check every highlighted tablet with <code>Ctrl+D</code> (or hover + <code>Ctrl+C</code> to inspect exact hits here).</li>
+                <li><strong>Good Mods pass:</strong> Click <em>Copy Good Mods Regex</em> → Magic tablets with 1 Good Mod can be Augmented/Regaled to chase a 2nd Good/Jackpot mod.</li>
+                <li><strong>Bulk cleanup:</strong> Tablets with 0 hits (<strong>Reroll</strong>) go straight into 3-to-1 Reforge Bench.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="pfv-detail" style="gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div class="pfv-section-title" style="margin:0;">Session Scans (${counts.total})</div>
+              ${counts.total ? `<button type="button" class="pfv-btn" data-clear-history>Clear</button>` : ""}
+            </div>
+            <div class="pfv-pills">
+              <span class="pfv-pill" style="border-color:rgba(250,204,21,0.4);color:#fde047;">🏆 ${counts.jackpot}</span>
+              <span class="pfv-pill ok">✅ ${counts.good}</span>
+              <span class="pfv-pill">🔁 ${counts.reroll}</span>
+            </div>
+            <div class="pfv-list" style="flex:1;">${histHtml}</div>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function render() {
@@ -1646,22 +2219,40 @@ function mountPluginView(ctx, container) {
       `;
     }
 
+    const scannerCountBadge = state.scanHistory.length ? ` (${state.scanHistory.length})` : "";
+    const bodyHtml =
+      state.view === "scanner"
+        ? renderScannerView(divToEx)
+        : `${moversHtml}
+      <div class="pfv-grid">
+        <div class="pfv-list">${listHtml}</div>
+        <div class="pfv-detail">${detailHtml}</div>
+      </div>`;
+
     contentEl.innerHTML = `
       <div class="pfv-topbar">
         <div class="pfv-pills">
-          <span class="pfv-pill"><strong>${esc(state.league)}</strong> • Patch ${esc(CATALOG.patch || "1.0.1")}</span>
+          <div class="pfv-mode-tabs">
+            <button type="button" class="pfv-mode-btn${state.view === "strats" ? " active" : ""}" data-view="strats">Farming Strats</button>
+            <button type="button" class="pfv-mode-btn${state.view === "scanner" ? " active" : ""}" data-view="scanner">Tablet Scanner${scannerCountBadge}</button>
+          </div>
+          <span class="pfv-pill"><strong>${esc(state.league)}</strong> • ${esc(CATALOG.patch || "1.0.1")}</span>
           <span class="pfv-pill">1 Div = <strong>${Math.round(divToEx)} Ex</strong> / ${Math.round(divToChaos)} C</span>
-          <span class="pfv-pill ok">Scalpel Prices: <strong>${state.scalpelIndex.count}</strong> • ${fmtAge(state.scalpelUpdatedAt)}</span>
+          <span class="pfv-pill ok">Scalpel: <strong>${state.scalpelIndex.count}</strong> • ${fmtAge(state.scalpelUpdatedAt)}</span>
           ${studioPill}
         </div>
         <div class="pfv-controls">
-          <select class="pfv-select" data-sort-select>
+          ${
+            state.view === "strats"
+              ? `<select class="pfv-select" data-sort-select>
             <option value="div_per_hour"${state.sortBy === "div_per_hour" ? " selected" : ""}>Sort: Est. Div / Hr</option>
             <option value="build_fit"${state.sortBy === "build_fit" ? " selected" : ""}>Sort: PoB Build Fit</option>
             <option value="net_profit_div"${state.sortBy === "net_profit_div" ? " selected" : ""}>Sort: Net / Map</option>
             <option value="market_trend_7d"${state.sortBy === "market_trend_7d" ? " selected" : ""}>Sort: 7d Trend</option>
             <option value="investment"${state.sortBy === "investment" ? " selected" : ""}>Sort: Low Investment</option>
-          </select>
+          </select>`
+              : ""
+          }
           <button type="button" class="pfv-btn primary" data-refresh-all${state.refreshingScalpel ? " disabled" : ""}>${state.refreshingScalpel ? "Refreshing..." : "Refresh Prices"}</button>
           ${
             state.studioConnected
@@ -1670,18 +2261,86 @@ function mountPluginView(ctx, container) {
           }
         </div>
       </div>
-      ${moversHtml}
-      <div class="pfv-grid">
-        <div class="pfv-list">${listHtml}</div>
-        <div class="pfv-detail">${detailHtml}</div>
-      </div>
+      ${bodyHtml}
     `;
   }
 
   // Event delegation so re-renders stay crisp and leak-free
   contentEl.addEventListener("click", async (ev) => {
-    const target = ev.target.closest("[data-strat-id], [data-open-url], [data-copy-regex], [data-pace-reset], [data-refresh-all], [data-refresh-trade2]");
+    const target = ev.target.closest("[data-view], [data-strat-id], [data-open-url], [data-copy-regex], [data-pace-reset], [data-refresh-all], [data-refresh-trade2], [data-scan-clipboard], [data-toggle-editor], [data-toggle-paste], [data-parse-paste], [data-reset-regex], [data-clear-history], [data-hist-idx]");
     if (!target) return;
+
+    if (target.hasAttribute("data-view")) {
+      const nextView = target.getAttribute("data-view");
+      if (nextView && nextView !== state.view) {
+        state.view = nextView;
+        ctx.storage?.set?.("activeView", state.view);
+        render();
+      }
+      return;
+    }
+
+    if (target.hasAttribute("data-scan-clipboard")) {
+      const raw = await readClipboardSafe();
+      const parsed = parseTabletFromClipboard(raw);
+      if (parsed) {
+        state.lastClipboardKey = parsed.rawKey;
+        ingestTablet(parsed, true);
+      }
+      return;
+    }
+
+    if (target.hasAttribute("data-toggle-editor")) {
+      state.showRegexEditor = !state.showRegexEditor;
+      render();
+      return;
+    }
+
+    if (target.hasAttribute("data-toggle-paste")) {
+      state.showPasteBox = !state.showPasteBox;
+      render();
+      return;
+    }
+
+    if (target.hasAttribute("data-parse-paste")) {
+      const ta = contentEl.querySelector("[data-paste-input]");
+      const parsed = parseTabletFromClipboard(ta?.value || "");
+      if (parsed) {
+        ingestTablet(parsed, true);
+        state.showPasteBox = false;
+        render();
+      }
+      return;
+    }
+
+    if (target.hasAttribute("data-reset-regex")) {
+      state.jackpotRegex = DEFAULT_JACKPOT_REGEX;
+      state.goodRegex = DEFAULT_GOOD_REGEX;
+      ctx.storage?.set?.("jackpotRegex", state.jackpotRegex);
+      ctx.storage?.set?.("goodRegex", state.goodRegex);
+      if (state.activeScan) {
+        state.activeScan = evaluateTablet(state.activeScan, state.jackpotRegex, state.goodRegex);
+      }
+      render();
+      return;
+    }
+
+    if (target.hasAttribute("data-clear-history")) {
+      state.scanHistory = [];
+      state.activeScan = null;
+      state.lastClipboardKey = "";
+      render();
+      return;
+    }
+
+    if (target.hasAttribute("data-hist-idx")) {
+      const idx = Number(target.getAttribute("data-hist-idx"));
+      if (Number.isFinite(idx) && state.scanHistory[idx]) {
+        state.activeScan = state.scanHistory[idx];
+        render();
+      }
+      return;
+    }
 
     if (target.hasAttribute("data-open-url")) {
       ev.stopPropagation();
@@ -1787,6 +2446,32 @@ function mountPluginView(ctx, container) {
       state.paceOverrides[sid] = Number(slider.value);
       ctx.storage?.set?.("paceOverrides", state.paceOverrides);
       render();
+      return;
+    }
+    const autoSw = ev.target.closest("[data-toggle-autoswitch]");
+    if (autoSw) {
+      state.autoSwitchOnScan = Boolean(autoSw.checked);
+      ctx.storage?.set?.("autoSwitchOnScan", state.autoSwitchOnScan);
+      return;
+    }
+    const jpIn = ev.target.closest("[data-edit-jackpot]");
+    if (jpIn) {
+      state.jackpotRegex = jpIn.value.trim();
+      ctx.storage?.set?.("jackpotRegex", state.jackpotRegex);
+      if (state.activeScan) {
+        state.activeScan = evaluateTablet(state.activeScan, state.jackpotRegex, state.goodRegex);
+      }
+      render();
+      return;
+    }
+    const gdIn = ev.target.closest("[data-edit-good]");
+    if (gdIn) {
+      state.goodRegex = gdIn.value.trim();
+      ctx.storage?.set?.("goodRegex", state.goodRegex);
+      if (state.activeScan) {
+        state.activeScan = evaluateTablet(state.activeScan, state.jackpotRegex, state.goodRegex);
+      }
+      render();
     }
   });
 
@@ -1831,15 +2516,23 @@ function mountPluginView(ctx, container) {
   // Restore saved preferences and kick off initial data loads
   (async () => {
     try {
-      const [savedPace, savedSort, savedSel] = await Promise.all([
+      const [savedPace, savedSort, savedSel, savedView, savedJp, savedGd, savedAuto] = await Promise.all([
         ctx.storage?.get?.("paceOverrides"),
         ctx.storage?.get?.("sortBy"),
         ctx.storage?.get?.("selectedId"),
+        ctx.storage?.get?.("activeView"),
+        ctx.storage?.get?.("jackpotRegex"),
+        ctx.storage?.get?.("goodRegex"),
+        ctx.storage?.get?.("autoSwitchOnScan"),
       ]);
       if (!destroyed) {
         if (savedPace && typeof savedPace === "object") state.paceOverrides = savedPace;
         if (typeof savedSort === "string") state.sortBy = savedSort;
         if (typeof savedSel === "string") state.selectedId = savedSel;
+        if (savedView === "strats" || savedView === "scanner") state.view = savedView;
+        if (typeof savedJp === "string" && savedJp.trim()) state.jackpotRegex = savedJp;
+        if (typeof savedGd === "string" && savedGd.trim()) state.goodRegex = savedGd;
+        if (typeof savedAuto === "boolean") state.autoSwitchOnScan = savedAuto;
       }
     } catch (_) {}
     render();
@@ -1852,13 +2545,31 @@ function mountPluginView(ctx, container) {
     void loadScalpelPrices();
     void syncStudio(false);
   });
+  // Live Ctrl+D capture hook from Scalpel
+  const unsubItem = ctx.onCurrentItem?.((item) => {
+    const parsed = parseTabletFromScalpelItem(item);
+    if (parsed) ingestTablet(parsed, false);
+  });
+  // Live Ctrl+C clipboard watcher (zero GGG Trade2 rate limit!)
+  const clipTimer = setInterval(async () => {
+    if (destroyed) return;
+    const raw = await readClipboardSafe();
+    if (!raw || destroyed) return;
+    const parsed = parseTabletFromClipboard(raw);
+    if (parsed && parsed.rawKey !== state.lastClipboardKey) {
+      state.lastClipboardKey = parsed.rawKey;
+      ingestTablet(parsed, false);
+    }
+  }, CLIPBOARD_POLL_MS);
   const studioTimer = setInterval(() => void syncStudio(false), STUDIO_SYNC_INTERVAL_MS);
 
   return () => {
     destroyed = true;
     clearInterval(studioTimer);
+    clearInterval(clipTimer);
     if (typeof unsubPrices === "function") unsubPrices();
     if (typeof unsubLeague === "function") unsubLeague();
+    if (typeof unsubItem === "function") unsubItem();
     root.remove();
   };
 }
